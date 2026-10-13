@@ -78,6 +78,17 @@ const FINDINGS_REPORT = {
       appTeam: 'BUF',
     },
   ],
+  scoring: [
+    {
+      playerName: 'Ben Hoy',
+      kind: 'slot' as const,
+      week: 4,
+      slot: 'place' as const,
+      teamCode: 'KC',
+      sheet: 3,
+      computed: 0,
+    },
+  ],
 };
 
 function renderWorkbooks(): void {
@@ -107,6 +118,16 @@ describe('CommissionerWorkbooks', () => {
     await screen.findByText('Validation report');
     // The older workbook's report is the clean one — one clean upload for each.
     expect(screen.getByText(/Clean — everything in the workbook would import/u)).toBeVisible();
+
+    // The newer workbook's scoring finding names the week, slot, and team it is
+    // about, so the operator knows which sheet cell to correct.
+    await user.click(reportButtons[1]!);
+    expect(screen.getByText('Ben Hoy · week 4 Place (KC) · sheet 3, computed 0')).toBeVisible();
+    expect(
+      screen.getByText(
+        'The app re-scores every pick from ESPN results and always uses its own figure — these mark sheet cells to correct.',
+      ),
+    ).toBeVisible();
   });
 
   it('confirms before applying, and restates what validation found', async () => {

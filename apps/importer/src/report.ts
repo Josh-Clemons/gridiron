@@ -52,7 +52,13 @@ export function renderReport(result: ImportResult): string {
       const where =
         finding.kind === 'season'
           ? 'season total'
-          : `week ${String(finding.week ?? 0)} ${finding.kind === 'slot' ? `${SLOT_LABELS[finding.slot ?? 'win']} ${finding.teamCode ?? ''}` : finding.kind}`;
+          : `week ${String(finding.week ?? 0)} ${
+              finding.kind === 'slot'
+                ? `${SLOT_LABELS[finding.slot ?? 'win']} (${finding.teamCode ?? ''})`
+                : finding.kind === 'trifecta'
+                  ? 'trifecta bonus'
+                  : 'week total'
+            }`;
       line(
         `  ${finding.playerName} · ${where} · sheet ${String(finding.sheet ?? 0)}, computed ${String(finding.computed)}`,
       );

@@ -19,7 +19,7 @@ export function WorkbookReport({
     return <Alert severity="info">No validation report yet — upload a workbook first.</Alert>;
   }
 
-  const sections: { title: string; lines: string[] }[] = [];
+  const sections: { title: string; lines: string[]; note?: string }[] = [];
   if (report.rejections.length > 0) {
     sections.push({
       title: `Rejected (${report.rejections.length}) — left empty, scoring 0`,
@@ -41,9 +41,22 @@ export function WorkbookReport({
   if (report.scoring.length > 0) {
     sections.push({
       title: `Scoring disagreements (${report.scoring.length})`,
-      lines: report.scoring.map(
-        (s) => `${s.playerName} · sheet ${s.sheet ?? 0}, computed ${s.computed}`,
-      ),
+      lines: report.scoring.map((s) => {
+        const where =
+          s.kind === 'season'
+            ? 'season total'
+            : `week ${String(s.week)} ${
+                s.kind === 'slot'
+                  ? `${SLOT_LABELS[s.slot ?? 'win']} (${s.teamCode ?? ''})`
+                  : s.kind === 'trifecta'
+                    ? 'trifecta bonus'
+                    : 'week total'
+              }`;
+        return `${s.playerName} · ${where} · sheet ${String(s.sheet ?? 0)}, computed ${String(
+          s.computed,
+        )}`;
+      }),
+      note: 'The app re-scores every pick from ESPN results and always uses its own figure — these mark sheet cells to correct.',
     });
   }
   if (report.removals.length > 0) {
@@ -78,6 +91,11 @@ export function WorkbookReport({
                   {line}
                 </Typography>
               ))}
+              {section.note !== undefined && (
+                <Typography variant="body2" color="text.secondary" sx={{ pl: 1 }}>
+                  {section.note}
+                </Typography>
+              )}
             </Box>
           ))}
         </Stack>
