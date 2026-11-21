@@ -2,92 +2,62 @@ import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import RemoveIcon from '@mui/icons-material/Remove';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
-import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 import type { LeaguePick } from '@gridiron/contracts';
-import { SLOTS, type Slot } from '@gridiron/rules';
-import { teamLogoUrl } from '../lib/logos';
+import type { Slot } from '@gridiron/rules';
 
-export interface PickCellsProps {
-  /** A member's locked picks for the week — slots absent from the array are open. */
-  readonly picks: readonly LeaguePick[];
+export interface PickCellProps {
+  readonly slot: Slot;
+  /** The member's locked pick for this slot, or undefined when the slot is open. */
+  readonly pick: LeaguePick | undefined;
 }
 
 /**
- * One member's three slots: logo, code, and what the pick earned.
+ * One slot of the standings matrix, dense enough to sit 72 rows deep.
  *
- * The slot is identified by position and tint rather than a label — three chips in
- * Win/Place/Show order is the hierarchy a glance reads, and words on every chip of
- * every row of the table is noise. An open or unfilled slot shows a dash.
+ * The team code is the thing you compare down a column, so it leads; the outcome is
+ * a small mark beside it. The slot's tint carries the Win/Place/Show identity the
+ * rest of the app uses, but there is no logo here — 216 of them on a phone is weight
+ * and noise the pick grid can afford and a comparison table cannot.
  */
-export function PickCells({ picks }: PickCellsProps) {
-  return (
-    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ py: 0.5 }}>
-      {SLOTS.map((slot) => (
-        <SlotCell key={slot} slot={slot} pick={picks.find((p) => p.slot === slot)} />
-      ))}
-    </Stack>
-  );
-}
-
-function SlotCell({ slot, pick }: { readonly slot: Slot; readonly pick: LeaguePick | undefined }) {
+export function PickCell({ slot, pick }: PickCellProps) {
   if (pick === undefined) {
-    // The slot is genuinely empty — either never picked or, for a game that has
-    // kicked off, rejected by the importer. Either way it scores 0 and shows as —.
+    // Genuinely empty — never picked, or rejected once its game kicked off. Scores 0.
     return (
-      <Stack
-        alignItems="center"
-        sx={{ px: 1.25, py: 0.75, borderRadius: 2, bgcolor: 'action.hover' }}
-      >
-        <RemoveIcon color="disabled" sx={{ fontSize: 20 }} />
-      </Stack>
+      <Typography variant="caption" color="text.disabled" aria-label="no pick">
+        —
+      </Typography>
     );
   }
 
   return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      spacing={0.75}
+    <Box
       sx={{
-        px: 1.25,
-        py: 0.5,
-        borderRadius: 2,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.25,
+        px: 0.75,
+        py: 0.25,
+        borderRadius: 1,
         bgcolor: (theme) => alpha(theme.palette.slot[slot].main, 0.12),
       }}
     >
-      <Box
-        component="img"
-        src={teamLogoUrl(pick.teamId)}
-        alt={pick.teamId}
-        sx={{ width: 20, height: 20 }}
-      />
-      <Typography variant="caption" sx={{ fontWeight: 600 }}>
+      <Typography variant="caption" sx={{ fontWeight: 700, lineHeight: 1.4 }}>
         {pick.teamId}
       </Typography>
-      <OutcomeMark outcome={pick.outcome} points={pick.points} />
-    </Stack>
+      <OutcomeMark outcome={pick.outcome} />
+    </Box>
   );
 }
 
 /** What the pick earned: a tick, a cross, or a quiet dash while the game runs. */
-function OutcomeMark({ outcome, points }: { readonly outcome: string; readonly points: number }) {
+function OutcomeMark({ outcome }: { readonly outcome: LeaguePick['outcome'] }) {
   if (outcome === 'win') {
-    return (
-      <Chip
-        size="small"
-        color="success"
-        variant="outlined"
-        icon={<CheckIcon />}
-        label={String(points)}
-        sx={{ '.MuiChip-iconSmall': { ml: 0.5 } }}
-      />
-    );
+    return <CheckIcon sx={{ fontSize: 14, color: 'success.main' }} aria-label="won" />;
   }
   if (outcome === 'loss') {
-    return <Chip size="small" color="default" variant="outlined" icon={<CloseIcon />} label="0" />;
+    return <CloseIcon sx={{ fontSize: 14, color: 'text.disabled' }} aria-label="lost" />;
   }
-  return <Chip size="small" variant="outlined" icon={<RemoveIcon />} label="—" />;
+  return <RemoveIcon sx={{ fontSize: 14, color: 'text.disabled' }} aria-label="pending" />;
 }
