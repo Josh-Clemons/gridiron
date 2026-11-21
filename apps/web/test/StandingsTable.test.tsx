@@ -7,7 +7,11 @@ import { theme } from '../src/theme';
 
 type Row = StandingRow & { readonly picks?: readonly LeaguePick[] };
 
-function pick(slot: LeaguePick['slot'], teamId: string, outcome: LeaguePick['outcome']): LeaguePick {
+function pick(
+  slot: LeaguePick['slot'],
+  teamId: string,
+  outcome: LeaguePick['outcome'],
+): LeaguePick {
   return { slot, teamId, outcome, points: outcome === 'win' ? 5 : 0 };
 }
 
