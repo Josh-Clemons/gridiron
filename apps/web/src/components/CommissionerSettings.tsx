@@ -16,7 +16,13 @@ import Typography from '@mui/material/Typography';
 import type { League } from '@gridiron/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { archiveLeague, regenerateInvite, renameLeague, unarchiveLeague } from '../api/mutations';
+import {
+  archiveLeague,
+  regenerateInvite,
+  renameLeague,
+  setCommissionerEmail,
+  unarchiveLeague,
+} from '../api/mutations';
 import { leagueQuery } from '../api/queries';
 import { errorMessage } from './AuthLayout';
 import { useToast } from './Toast';
@@ -26,11 +32,13 @@ export function CommissionerSettings({ league }: { league: League }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [name, setName] = useState(league.name);
+  const [email, setEmail] = useState(league.commissionerEmail ?? '');
   const [confirmArchive, setConfirmArchive] = useState(false);
 
   useEffect(() => {
     setName(league.name);
-  }, [league.name]);
+    setEmail(league.commissionerEmail ?? '');
+  }, [league.name, league.commissionerEmail]);
 
   const refresh = async (): Promise<void> => {
     await Promise.all([
@@ -57,6 +65,18 @@ export function CommissionerSettings({ league }: { league: League }) {
     onSuccess: async () => {
       await refresh();
       toast.show('Invite code regenerated — the old one no longer works', 'success');
+    },
+    onError: reportError,
+  });
+
+  const saveEmail = useMutation({
+    mutationFn: () => setCommissionerEmail(league.id, email.trim() === '' ? null : email.trim()),
+    onSuccess: async () => {
+      await refresh();
+      toast.show(
+        email.trim() === '' ? 'Commissioner email cleared' : 'Commissioner email saved',
+        'success',
+      );
     },
     onError: reportError,
   });
@@ -101,6 +121,30 @@ export function CommissionerSettings({ league }: { league: League }) {
             }}
             loading={rename.isPending}
             disabled={name.trim() === '' || name.trim() === league.name}
+          >
+            Save
+          </Button>
+        </Stack>
+
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="flex-start">
+          <TextField
+            label="Commissioner email"
+            type="email"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+            }}
+            size="small"
+            fullWidth
+            helperText="Where members' “email my picks” submissions go. Leave empty to turn the button off."
+          />
+          <Button
+            variant="outlined"
+            onClick={() => {
+              saveEmail.mutate();
+            }}
+            loading={saveEmail.isPending}
+            disabled={email.trim() === (league.commissionerEmail ?? '')}
           >
             Save
           </Button>

@@ -12,6 +12,7 @@ import { z } from 'zod';
 import {
   countMembers,
   createLeague,
+  isCommissioner,
   joinLeague,
   leaveLeague,
   listMembers,
@@ -41,6 +42,8 @@ function toLeague(membership: Membership, memberCount: number): League {
     role: membership.role,
     createdAt: membership.createdAt.toISOString(),
     archivedAt: membership.archivedAt?.toISOString() ?? null,
+    hasCommissionerEmail: membership.commissionerEmail !== null,
+    commissionerEmail: isCommissioner(membership) ? membership.commissionerEmail : null,
   };
 }
 

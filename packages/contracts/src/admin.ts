@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { displayNameSchema } from './auth';
+import { displayNameSchema, emailSchema } from './auth';
 import {
   idSchema,
   instantSchema,
@@ -111,6 +111,17 @@ export const regenerateInviteResponseSchema = z.object({
   inviteCode: inviteCodeSchema,
 });
 
+/**
+ * Set (or clear) where members' pick submissions are emailed.
+ *
+ * `null` clears it, which turns the pick page's button off. Only the owner or a
+ * platform admin may set it — a member must never choose where another member's
+ * picks go.
+ */
+export const setCommissionerEmailRequestSchema = z.object({
+  email: emailSchema.nullable(),
+});
+
 export type CorrectPickRequest = z.infer<typeof correctPickRequestSchema>;
 export type Correction = z.infer<typeof correctionSchema>;
 export type CorrectPickResponse = z.infer<typeof correctPickResponseSchema>;
@@ -122,3 +133,4 @@ export type RenameMemberRequest = z.infer<typeof renameMemberRequestSchema>;
 export type AdminMemberResponse = z.infer<typeof adminMemberResponseSchema>;
 export type UpdateLeagueSettingsRequest = z.infer<typeof updateLeagueSettingsRequestSchema>;
 export type RegenerateInviteResponse = z.infer<typeof regenerateInviteResponseSchema>;
+export type SetCommissionerEmailRequest = z.infer<typeof setCommissionerEmailRequestSchema>;

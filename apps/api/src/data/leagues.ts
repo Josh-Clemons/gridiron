@@ -33,6 +33,8 @@ export interface Membership {
   readonly inviteCode: string;
   readonly createdAt: Date;
   readonly archivedAt: Date | null;
+  /** Where pick submissions go, once the owner sets one. */
+  readonly commissionerEmail: string | null;
 }
 
 /**
@@ -59,6 +61,7 @@ export async function requireMembership(
       inviteCode: leagues.inviteCode,
       createdAt: leagues.createdAt,
       archivedAt: leagues.archivedAt,
+      commissionerEmail: leagues.commissionerEmail,
     })
     .from(leagueMembers)
     .innerJoin(leagues, eq(leagues.id, leagueMembers.leagueId))
@@ -162,6 +165,7 @@ export function listMemberships(deps: Deps, userId: number): Promise<Membership[
       inviteCode: leagues.inviteCode,
       createdAt: leagues.createdAt,
       archivedAt: leagues.archivedAt,
+      commissionerEmail: leagues.commissionerEmail,
     })
     .from(leagueMembers)
     .innerJoin(leagues, eq(leagues.id, leagueMembers.leagueId))
@@ -210,6 +214,7 @@ export async function createLeague(
           inviteCode: league.inviteCode,
           createdAt: league.createdAt,
           archivedAt: league.archivedAt,
+          commissionerEmail: league.commissionerEmail,
         };
       });
     } catch (error) {
@@ -338,6 +343,7 @@ export async function joinLeague(
     inviteCode: league.inviteCode,
     createdAt: league.createdAt,
     archivedAt: league.archivedAt,
+    commissionerEmail: league.commissionerEmail,
   });
 
   const already = existing[0];

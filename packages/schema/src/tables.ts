@@ -213,6 +213,8 @@ export const leagues = pgTable(
     id: id(),
     name: text().notNull(),
     inviteCode: text('invite_code').notNull(),
+    /** Where pick submissions go. Null until the owner sets it in league settings. */
+    commissionerEmail: text('commissioner_email'),
     createdAt: createdAt(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
   },

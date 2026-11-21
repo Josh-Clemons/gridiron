@@ -50,6 +50,13 @@
       "when": 1790545605216,
       "tag": "0006_wooden_malcolm_colcord",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795229035073,
+      "tag": "0007_solid_viper",
+      "breakpoints": true
     }
   ]
 }

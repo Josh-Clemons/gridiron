@@ -6,6 +6,8 @@ export interface Message {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
+  /** Copied as a receipt — for example the sender's own address. */
+  readonly cc?: string;
 }
 
 /**
@@ -23,7 +25,9 @@ export interface Mailer {
 /** Development transport: prints the message, so reset links are usable locally. */
 export class ConsoleMailer implements Mailer {
   send(message: Message): Promise<void> {
-    console.info(`[mail] to=${message.to} subject=${message.subject}\n${message.text}`);
+    console.info(
+      `[mail] to=${message.to}${message.cc === undefined ? '' : ` cc=${message.cc}`} subject=${message.subject}\n${message.text}`,
+    );
     return Promise.resolve();
   }
 }

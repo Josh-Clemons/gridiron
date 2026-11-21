@@ -10,6 +10,7 @@ export interface LeagueAdminRow {
   readonly id: number;
   readonly name: string;
   readonly inviteCode: string;
+  readonly commissionerEmail: string | null;
   readonly createdAt: Date;
   readonly archivedAt: Date | null;
 }
@@ -18,6 +19,7 @@ const selection = {
   id: leagues.id,
   name: leagues.name,
   inviteCode: leagues.inviteCode,
+  commissionerEmail: leagues.commissionerEmail,
   createdAt: leagues.createdAt,
   archivedAt: leagues.archivedAt,
 };
@@ -75,6 +77,22 @@ export async function setLeagueArchived(
   const rows = await deps.db
     .update(leagues)
     .set({ archivedAt: archived ? now : null })
+    .where(eq(leagues.id, leagueId))
+    .returning(selection);
+  const row = rows[0];
+  if (row === undefined) throw notFound('league not found');
+  return row;
+}
+
+/** Set or clear the address pick submissions are emailed to. */
+export async function setLeagueCommissionerEmail(
+  deps: Deps,
+  leagueId: number,
+  email: string | null,
+): Promise<LeagueAdminRow> {
+  const rows = await deps.db
+    .update(leagues)
+    .set({ commissionerEmail: email })
     .where(eq(leagues.id, leagueId))
     .returning(selection);
   const row = rows[0];

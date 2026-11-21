@@ -1,19 +1,23 @@
+import SendIcon from '@mui/icons-material/Send';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { Team } from '@gridiron/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
-import { usePickMutations } from '../api/mutations';
-import { boardQuery, teamsQuery, usageQuery } from '../api/queries';
+import { emailPicksToCommissioner, usePickMutations } from '../api/mutations';
+import { boardQuery, leagueQuery, teamsQuery, usageQuery } from '../api/queries';
 import { errorMessage } from '../components/AuthLayout';
 import { PickGrid } from '../components/PickGrid';
 import { ScoreSummary } from '../components/ScoreSummary';
 import { StandingsTable } from '../components/StandingsTable';
+import { useToast } from '../components/Toast';
 import { WeekNav } from '../components/WeekNav';
 import { seasonPicksFrom } from '../lib/board';
 import { useServerClock } from '../lib/clock';
@@ -36,6 +40,10 @@ export function PickPage() {
   const board = useQuery(boardQuery(id, search.season, search.week));
   const usage = useQuery(usageQuery(id, search.season));
   const teams = useQuery(teamsQuery());
+  // The league data is already cached by LeagueLayout, so this is free — it tells the
+  // pick page whether a commissioner email has been configured for the button below.
+  const league = useQuery(leagueQuery(id));
+  const toast = useToast();
 
   /**
    * Land on the live week, then say so in the URL.
@@ -70,6 +78,16 @@ export function PickPage() {
 
   const week = search.week ?? resolvedWeek ?? 1;
   const { setPick, clearPick } = usePickMutations(id, search.season, week);
+  const canEmail = league.data?.hasCommissionerEmail ?? false;
+  const sendPicks = useMutation({
+    mutationFn: () => emailPicksToCommissioner(id, search.season, week),
+    onSuccess: () => {
+      toast.show('Your picks are on their way to the commissioner', 'success');
+    },
+    onError: (error) => {
+      toast.show(errorMessage(error), 'error');
+    },
+  });
 
   if (board.isPending) {
     return (
@@ -132,6 +150,30 @@ export function PickPage() {
         rank={self?.rank}
         memberCount={board.data.standings.length}
       />
+
+      <Box display="flex" justifyContent="flex-end">
+        <Tooltip
+          title={
+            canEmail
+              ? "Email this week's picks to the commissioner"
+              : 'The commissioner has not set an email address'
+          }
+        >
+          <span>
+            <Button
+              variant="outlined"
+              startIcon={<SendIcon />}
+              disabled={!canEmail}
+              loading={sendPicks.isPending}
+              onClick={() => {
+                sendPicks.mutate();
+              }}
+            >
+              Email my picks to the commissioner
+            </Button>
+          </span>
+        </Tooltip>
+      </Box>
 
       {board.data.games.length === 0 ? (
         <Alert severity="info">No games are scheduled for week {board.data.week} yet.</Alert>

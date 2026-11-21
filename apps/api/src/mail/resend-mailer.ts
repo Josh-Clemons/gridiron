@@ -36,6 +36,7 @@ export class ResendMailer implements Mailer {
           to: message.to,
           subject: message.subject,
           text: message.text,
+          ...(message.cc === undefined ? {} : { cc: message.cc }),
         }),
       });
     } catch (error) {

@@ -12,6 +12,7 @@ import { assertWeekInSeason, currentWeek, resolveSeason, type SeasonRow } from '
 import type { Deps } from '../deps';
 import { buildBoard } from '../domain/board';
 import { standingsCsv } from '../domain/csv';
+import { emailPicksToCommissioner } from '../domain/email-picks';
 import { buildUsage, clearPick, putPick } from '../domain/picks';
 import {
   computeStandings,
@@ -48,6 +49,25 @@ export function boardRoutes(deps: Deps) {
     const week = await resolveWeek(deps, season, query.week);
 
     return c.json(await buildBoard(deps, membership, season, week));
+  });
+
+  /**
+   * Email the caller's picks for a week to the league's commissioner.
+   *
+   * Member-scoped, like everything else in this file: the picks come from the
+   * session's own membership, and the recipient from the league's configured address.
+   * Fails with a conflict when no address has been set.
+   */
+  app.post('/leagues/:leagueId/email-picks', async (c) => {
+    const { leagueId } = readParams(c, leagueParamSchema);
+    const query = readQuery(c, weekQuerySchema);
+    const membership = await requireMembership(deps, leagueId, c.get('user').id);
+
+    const season = await resolveSeason(deps, query.season);
+    const week = await resolveWeek(deps, season, query.week);
+
+    await emailPicksToCommissioner(deps, membership, season, week, c.get('user').email);
+    return c.body(null, 204);
   });
 
   app.put('/leagues/:leagueId/picks/:week/:slot', async (c) => {

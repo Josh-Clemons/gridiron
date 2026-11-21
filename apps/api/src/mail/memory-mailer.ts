@@ -19,6 +19,11 @@ export class MemoryMailer implements Mailer {
     return this.sent.findLast((message) => message.to.toLowerCase() === target);
   }
 
+  lastCc(email: string): Message | undefined {
+    const target = email.toLowerCase();
+    return this.sent.findLast((message) => message.cc?.toLowerCase() === target);
+  }
+
   clear(): void {
     this.sent.length = 0;
   }

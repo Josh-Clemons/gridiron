@@ -5,6 +5,7 @@ import {
   regenerateInviteCode,
   renameLeagueRow,
   setLeagueArchived,
+  setLeagueCommissionerEmail,
   type LeagueAdminRow,
 } from '../data/league-admin';
 import type { Deps } from '../deps';
@@ -24,6 +25,10 @@ function toWireLeague(row: LeagueAdminRow, actor: Membership, memberCount: numbe
     role: actor.role,
     createdAt: row.createdAt.toISOString(),
     archivedAt: row.archivedAt?.toISOString() ?? null,
+    // `assertOwner` has already run, so the caller is the owner (or an admin) and
+    // may see the address; every other member gets null from the member-facing route.
+    hasCommissionerEmail: row.commissionerEmail !== null,
+    commissionerEmail: row.commissionerEmail,
   };
 }
 
@@ -51,5 +56,16 @@ export async function archiveLeague(deps: Deps, actor: Membership): Promise<Leag
 export async function unarchiveLeague(deps: Deps, actor: Membership): Promise<League> {
   assertOwner(actor);
   const row = await setLeagueArchived(deps, actor.leagueId, false, deps.now());
+  return toWireLeague(row, actor, await countMembers(deps, actor.leagueId));
+}
+
+/** Set or clear the address members' pick submissions are emailed to. */
+export async function setCommissionerEmail(
+  deps: Deps,
+  actor: Membership,
+  email: string | null,
+): Promise<League> {
+  assertOwner(actor);
+  const row = await setLeagueCommissionerEmail(deps, actor.leagueId, email);
   return toWireLeague(row, actor, await countMembers(deps, actor.leagueId));
 }

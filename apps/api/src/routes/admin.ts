@@ -5,6 +5,7 @@ import {
   pickPathSchema,
   seasonQuerySchema,
   seasonYearSchema,
+  setCommissionerEmailRequestSchema,
   updateLeagueSettingsRequestSchema,
   weekSchema,
 } from '@gridiron/contracts';
@@ -20,6 +21,7 @@ import {
   archiveLeague,
   regenerateLeagueInvite,
   renameLeague,
+  setCommissionerEmail,
   unarchiveLeague,
 } from '../domain/league-admin';
 import {
@@ -78,6 +80,14 @@ export function adminRoutes(deps: Deps) {
     const { leagueId } = readParams(c, leagueParamSchema);
     const membership = requireOwner(await requireMembership(deps, leagueId, c.get('user').id));
     return c.json(await regenerateLeagueInvite(deps, membership));
+  });
+
+  /** Set (or clear) where members' pick submissions are emailed. */
+  app.patch('/leagues/:leagueId/admin/commissioner-email', async (c) => {
+    const { leagueId } = readParams(c, leagueParamSchema);
+    const body = await readJson(c, setCommissionerEmailRequestSchema);
+    const membership = requireOwner(await requireMembership(deps, leagueId, c.get('user').id));
+    return c.json(await setCommissionerEmail(deps, membership, body.email));
   });
 
   /** Archive the league — picks freeze. */

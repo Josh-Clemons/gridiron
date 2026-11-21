@@ -17,7 +17,7 @@ import { SLOT_LABELS } from '@gridiron/rules';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../components/Toast';
 import { reasonForWire } from '../lib/rejections';
-import { ApiError, request, requestForm } from './client';
+import { ApiError, request, requestForm, requestVoid } from './client';
 import { boardQuery, type SeasonArg } from './queries';
 
 const adminMemberPath = (leagueId: number, memberId: number): string =>
@@ -44,6 +44,13 @@ export const archiveLeague = (leagueId: number): Promise<League> =>
 
 export const unarchiveLeague = (leagueId: number): Promise<League> =>
   request(adminPath(leagueId, '/unarchive'), { method: 'POST', schema: leagueSchema });
+
+export const setCommissionerEmail = (leagueId: number, email: string | null): Promise<League> =>
+  request(adminPath(leagueId, '/commissioner-email'), {
+    method: 'PATCH',
+    body: { email },
+    schema: leagueSchema,
+  });
 
 export const uploadWorkbook = (leagueId: number, file: File, season: number): Promise<Workbook> => {
   const form = new FormData();
@@ -109,6 +116,21 @@ export const correctMemberPick = (
       schema: correctPickResponseSchema,
     },
   );
+
+/** Email the caller's picks for a week to the league's commissioner. */
+export const emailPicksToCommissioner = (
+  leagueId: number,
+  season: SeasonArg,
+  week: number,
+): Promise<void> => {
+  const search = [season === undefined ? null : `season=${String(season)}`, `week=${String(week)}`]
+    .filter((part): part is string => part !== null)
+    .join('&');
+  return requestVoid(
+    `/leagues/${String(leagueId)}/email-picks${search === '' ? '' : `?${search}`}`,
+    { method: 'POST' },
+  );
+};
 
 interface PickTarget {
   readonly slot: Slot;

@@ -48,6 +48,18 @@ describe('the resend transport', () => {
     });
   });
 
+  it('forwards a cc recipient when one is given', async () => {
+    let body: string | undefined;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+      body = typeof init?.body === 'string' ? init.body : '';
+      return Promise.resolve(new Response('{"id":"abc"}', { status: 200 }));
+    });
+
+    await new ResendMailer(RESEND).send({ ...MESSAGE, cc: 'me@example.com' });
+
+    expect(JSON.parse(body ?? '')).toEqual(expect.objectContaining({ cc: 'me@example.com' }));
+  });
+
   /**
    * A rejected send has to be loud. Resend answers an unverified `from` with a 403,
    * which is the single likeliest way this is misconfigured on the first deploy.

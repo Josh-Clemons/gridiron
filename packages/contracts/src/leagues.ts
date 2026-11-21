@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { displayNameSchema } from './auth';
+import { displayNameSchema, emailSchema } from './auth';
 import { idSchema, instantSchema, memberRoleSchema } from './common';
 
 /**
@@ -30,6 +30,17 @@ export const leagueSchema = z.object({
   role: memberRoleSchema,
   createdAt: instantSchema,
   archivedAt: instantSchema.nullable(),
+  /**
+   * Whether the league has a commissioner email. The pick page's "email the
+   * commissioner" button keys off this, and members see the boolean rather than the
+   * address itself.
+   */
+  hasCommissionerEmail: z.boolean(),
+  /**
+   * Where pick submissions go. Filled only for the league's owner (or a platform
+   * admin) — `null` for every other member, and also when none has been set.
+   */
+  commissionerEmail: emailSchema.nullable(),
 });
 
 export const leagueMemberSchema = z.object({
