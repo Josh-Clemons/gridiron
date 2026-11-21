@@ -1,12 +1,17 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import type { Slot as WireSlot, TeamUsage } from '@gridiron/contracts';
-import { SLOT_LABELS, SLOT_POINTS } from '@gridiron/rules';
+import type { Slot } from '@gridiron/contracts';
+import { SLOTS, SLOT_LABELS, SLOT_POINTS } from '@gridiron/rules';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { seasonsQuery, teamsQuery, usageQuery } from '../api/queries';
@@ -21,6 +26,10 @@ import { SeasonNav } from '../components/SeasonNav';
  * hand-maintained `Selection History` tab for, and his disagrees with his own score
  * sheet about once a season. This one is derived from the stored picks, so it cannot
  * drift.
+ *
+ * All 32 teams as rows, the three slots as columns: a colored week number means
+ * spent, a quiet dash means available. Scanning a row answers "where can I still
+ * use KC?" in one glance; four columns fit a phone without sideways scrolling.
  */
 export function UsagePage() {
   const { leagueId } = useParams({ from: '/_authed/leagues/$leagueId' });
@@ -30,7 +39,7 @@ export function UsagePage() {
   const teams = useQuery(teamsQuery());
   const seasons = useQuery(seasonsQuery(Number(leagueId)));
 
-  if (usage.isPending) {
+  if (usage.isPending || teams.isPending) {
     return (
       <Box display="flex" justifyContent="center" py={6}>
         <CircularProgress />
@@ -42,7 +51,19 @@ export function UsagePage() {
     return <Alert severity="error">{errorMessage(usage.error)}</Alert>;
   }
 
-  const names = new Map((teams.data ?? []).map((team) => [team.code, team.shortName]));
+  if (teams.isError) {
+    return <Alert severity="error">{errorMessage(teams.error)}</Alert>;
+  }
+
+  // code → slot → week spent. Absent means still available in that slot.
+  const spent = new Map<string, Partial<Record<Slot, number>>>();
+  for (const entry of usage.data.slots) {
+    for (const use of entry.used) {
+      const row = spent.get(use.teamId) ?? {};
+      row[entry.slot] = use.week;
+      spent.set(use.teamId, row);
+    }
+  }
 
   return (
     <Stack spacing={2}>
@@ -71,64 +92,75 @@ export function UsagePage() {
         />
       </Stack>
 
-      <Box
-        display="grid"
-        gap={2}
-        gridTemplateColumns={{ xs: '1fr', md: 'repeat(3, 1fr)' }}
-        alignItems="start"
-      >
-        {usage.data.slots.map((entry) => (
-          <SlotUsage key={entry.slot} entry={entry} names={names} />
-        ))}
-      </Box>
+      <Paper variant="outlined">
+        <TableContainer>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>Team</TableCell>
+                {SLOTS.map((slot) => (
+                  <TableCell key={slot} align="center" sx={{ color: `slot.${slot}.main` }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                      {SLOT_LABELS[slot]}
+                      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                        {' '}
+                        ({SLOT_POINTS[slot]})
+                      </Box>
+                    </Typography>
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {teams.data.map((team) => (
+                <TableRow key={team.code}>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    <Box component="span" sx={{ fontWeight: 700 }}>
+                      {team.code}
+                    </Box>
+                    <Box
+                      component="span"
+                      sx={{ display: { xs: 'none', sm: 'inline' }, ml: 1 }}
+                      color="text.secondary"
+                    >
+                      {team.shortName}
+                    </Box>
+                  </TableCell>
+                  {SLOTS.map((slot) => {
+                    const week = spent.get(team.code)?.[slot];
+                    return (
+                      <TableCell key={slot} align="center">
+                        {week === undefined ? (
+                          <Typography variant="body2" color="text.disabled">
+                            —
+                          </Typography>
+                        ) : (
+                          <Box
+                            component="span"
+                            sx={{
+                              display: 'inline-block',
+                              minWidth: 28,
+                              py: 0.25,
+                              borderRadius: 1,
+                              bgcolor: `slot.${slot}.main`,
+                              color: `slot.${slot}.contrastText`,
+                              fontWeight: 700,
+                              fontSize: '0.8125rem',
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {week}
+                          </Box>
+                        )}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Paper>
     </Stack>
-  );
-}
-
-function SlotUsage({
-  entry,
-  names,
-}: {
-  entry: TeamUsage['slots'][number];
-  names: ReadonlyMap<string, string>;
-}) {
-  const slot: WireSlot = entry.slot;
-
-  return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
-      <Stack direction="row" alignItems="baseline" spacing={1} mb={1.5}>
-        <Typography variant="h3" sx={{ color: `slot.${slot}.main` }}>
-          {SLOT_LABELS[slot]}
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {SLOT_POINTS[slot]} {SLOT_POINTS[slot] === 1 ? 'pt' : 'pts'} · {entry.remaining.length}{' '}
-          left
-        </Typography>
-      </Stack>
-
-      <Box display="flex" flexWrap="wrap" gap={0.75}>
-        {entry.remaining.map((code) => (
-          <Chip key={code} label={code} size="small" variant="outlined" title={names.get(code)} />
-        ))}
-      </Box>
-
-      {entry.used.length > 0 && (
-        <>
-          <Typography variant="caption" color="text.secondary" display="block" mt={2} mb={0.75}>
-            Spent
-          </Typography>
-          <Box display="flex" flexWrap="wrap" gap={0.75}>
-            {entry.used.map((use) => (
-              <Chip
-                key={`${use.teamId}-${String(use.week)}`}
-                size="small"
-                label={`${use.teamId} · wk ${String(use.week)}`}
-                sx={{ bgcolor: `slot.${slot}.main`, color: `slot.${slot}.contrastText` }}
-              />
-            ))}
-          </Box>
-        </>
-      )}
-    </Paper>
   );
 }
