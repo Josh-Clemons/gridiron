@@ -17,9 +17,10 @@ export interface PickCellProps {
  * The team code is the thing you compare down a column, so it leads. The background
  * says whether the pick was right — green for a win, red for a loss, and no tint at
  * all until the game decides — so a column reads as a strip of results at a glance.
- * A small mark beside the code keeps the same signal available without relying on
- * colour alone. No logo: 216 of them on a phone is weight a comparison table can't
- * afford.
+ * On wider screens a small mark beside the code keeps the same signal available
+ * without relying on colour alone; phones drop the mark and lean on the colour to
+ * keep the column narrow. No logo: 216 of them on a phone is weight a comparison
+ * table can't afford.
  */
 export function PickCell({ pick }: PickCellProps) {
   if (pick === undefined) {
@@ -36,8 +37,8 @@ export function PickCell({ pick }: PickCellProps) {
       sx={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 0.25,
-        px: 0.75,
+        gap: { xs: 0, sm: 0.25 },
+        px: { xs: 0.5, sm: 0.75 },
         py: 0.25,
         borderRadius: 1,
         // Undecided games stay untinted; only a settled result earns a colour.
@@ -52,7 +53,9 @@ export function PickCell({ pick }: PickCellProps) {
       <Typography variant="caption" sx={{ fontWeight: 700, lineHeight: 1.4 }}>
         {pick.teamId}
       </Typography>
-      <OutcomeMark outcome={pick.outcome} />
+      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+        <OutcomeMark outcome={pick.outcome} />
+      </Box>
     </Box>
   );
 }

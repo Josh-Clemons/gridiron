@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -11,7 +10,7 @@ import type { LeaguePick, StandingRow } from '@gridiron/contracts';
 import { SLOTS, SLOT_LABELS } from '@gridiron/rules';
 import { useMemo } from 'react';
 import { PickCell } from './PickCells';
-import { PlayerName } from './PlayerName';
+import { PlayerCell } from './PlayerCell';
 
 export interface StandingsTableProps {
   /**
@@ -103,9 +102,16 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                 </TableCell>
               ))}
             <TableCell align="right" sx={{ px: { xs: 0.5, sm: 2 } }}>
-              Wk {week}
+              {/* The number lives in the body rows; stacking it under the label here
+                  read poorly on phones, so the header is just the label there. */}
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                Week {week}
+              </Box>
+              <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                Wk
+              </Box>
             </TableCell>
-            <TableCell align="right" sx={{ px: { xs: 0.5, sm: 2 } }}>
+            <TableCell align="right" sx={{ px: { xs: 1, sm: 2.5 } }}>
               Tot
             </TableCell>
           </TableRow>
@@ -132,7 +138,10 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                 >
                   {row.rank}
                 </TableCell>
-                <TableCell
+                <PlayerCell
+                  name={row.displayName}
+                  claimed={row.claimed}
+                  isSelf={row.isSelf}
                   sx={{
                     pl: 1,
                     ...(showPicks
@@ -143,37 +152,21 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                           bgcolor: pinnedBg(row.isSelf),
                           borderRight: '1px solid',
                           borderColor: 'divider',
-                          maxWidth: { xs: 132, sm: 200 },
+                          maxWidth: { xs: 99, sm: 200 },
                         }
                       : {}),
                   }}
-                >
-                  <Box display="flex" alignItems="center" gap={0.75} minWidth={0}>
-                    <PlayerName name={row.displayName} bold={row.isSelf} />
-                    {!row.claimed && (
-                      // A roster slot the importer created that nobody has registered
-                      // against yet. Their picks and score are real; the account isn't.
-                      // Hidden on phones, where the pinned column needs every pixel for
-                      // the name and the picks matrix; the full chip returns on sm+.
-                      <Chip
-                        label="Unclaimed"
-                        size="small"
-                        variant="outlined"
-                        sx={{ display: { xs: 'none', sm: 'inline-flex' }, flexShrink: 0 }}
-                      />
-                    )}
-                  </Box>
-                </TableCell>
+                />
                 {showPicks &&
                   SLOTS.map((slot) => (
-                    <TableCell key={slot} align="center" sx={{ px: 0.5 }}>
+                    <TableCell key={slot} align="center" sx={{ px: { xs: 0.25, sm: 0.5 } }}>
                       <PickCell pick={bySlot.get(slot)} />
                     </TableCell>
                   ))}
                 <TableCell align="right" sx={{ px: { xs: 0.5, sm: 2 } }}>
                   {row.weekPoints}
                 </TableCell>
-                <TableCell align="right" sx={{ px: { xs: 0.5, sm: 2 } }}>
+                <TableCell align="right" sx={{ px: { xs: 1, sm: 2.5 } }}>
                   <Typography variant="body2" fontWeight={700}>
                     {row.seasonPoints}
                   </Typography>
