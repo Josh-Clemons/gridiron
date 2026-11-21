@@ -6,6 +6,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import { darken, type Theme } from '@mui/material/styles';
 import type { LeaguePick, StandingRow } from '@gridiron/contracts';
 import { SLOTS, SLOT_LABELS } from '@gridiron/rules';
 import { useMemo } from 'react';
@@ -31,9 +32,14 @@ const COMPACT_ROWS = 5;
 /** Width of the pinned rank column; the player column sticks just to its right. */
 const RANK_WIDTH = 28;
 
-// The pinned block (rank + player) needs an opaque background so scrolling cells
-// don't show through it, and it must match the row's own highlight when it's you.
-const pinnedBg = (isSelf: boolean) => (isSelf ? 'action.selected' : 'background.paper');
+// The pinned block (rank + player) needs an OPAQUE background so scrolling cells
+// don't show through it. action.selected is translucent, so on the highlighted row we
+// blend it onto the paper colour rather than using it raw — otherwise the picks bleed
+// through the pinned name when the matrix scrolls sideways.
+const pinnedBg = (theme: Theme, isSelf: boolean) =>
+  isSelf
+    ? darken(theme.palette.background.paper, theme.palette.action.selectedOpacity)
+    : theme.palette.background.paper;
 
 /**
  * The league table.
@@ -95,7 +101,11 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
             </TableCell>
             {showPicks &&
               SLOTS.map((slot) => (
-                <TableCell key={slot} align="center" sx={{ color: `slot.${slot}.main` }}>
+                <TableCell
+                  key={slot}
+                  align="center"
+                  sx={{ color: `slot.${slot}.main`, px: { xs: 0.25, sm: 0.5 } }}
+                >
                   <Typography variant="caption" sx={{ fontWeight: 700 }}>
                     {SLOT_LABELS[slot]}
                   </Typography>
@@ -132,7 +142,12 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                   sx={{
                     px: 0.5,
                     ...(showPicks
-                      ? { position: 'sticky', left: 0, zIndex: 2, bgcolor: pinnedBg(row.isSelf) }
+                      ? {
+                          position: 'sticky',
+                          left: 0,
+                          zIndex: 2,
+                          bgcolor: (theme) => pinnedBg(theme, row.isSelf),
+                        }
                       : {}),
                   }}
                 >
@@ -149,10 +164,10 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                           position: 'sticky',
                           left: RANK_WIDTH,
                           zIndex: 2,
-                          bgcolor: pinnedBg(row.isSelf),
+                          bgcolor: (theme: Theme) => pinnedBg(theme, row.isSelf),
                           borderRight: '1px solid',
                           borderColor: 'divider',
-                          maxWidth: { xs: 99, sm: 200 },
+                          maxWidth: { xs: 140, sm: 200 },
                         }
                       : {}),
                   }}

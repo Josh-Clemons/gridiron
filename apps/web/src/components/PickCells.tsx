@@ -38,7 +38,7 @@ export function PickCell({ pick }: PickCellProps) {
         display: 'inline-flex',
         alignItems: 'center',
         gap: { xs: 0, sm: 0.25 },
-        px: { xs: 0.5, sm: 0.75 },
+        px: { xs: 0.25, sm: 0.75 },
         py: 0.25,
         borderRadius: 1,
         // Undecided games stay untinted; only a settled result earns a colour.

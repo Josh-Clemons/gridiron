@@ -3,6 +3,7 @@ import TableBody from '@mui/material/TableBody';
 import TableRow from '@mui/material/TableRow';
 import { ThemeProvider } from '@mui/material/styles';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PlayerCell } from '../src/components/PlayerCell';
 import { theme } from '../src/theme';
@@ -22,18 +23,17 @@ function renderCell(name: string, claimed = true) {
 }
 
 describe('PlayerCell', () => {
-  it('renders the name without a tooltip when it fits', () => {
+  it('renders the name and stays quiet when it fits', async () => {
     renderCell('Mark');
-    const cell = screen.getByText('Mark').closest('td');
-    expect(cell).not.toBeNull();
-    expect(cell).not.toHaveAttribute('title');
+    expect(screen.getByText('Mark')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('cell'));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
-  it('makes the whole cell the tap target once the name truncates', () => {
+  it('reveals the full name when the truncated cell is tapped', async () => {
     const name = 'A Very Long Player Name Indeed';
     renderCell(name);
     const span = screen.getByText(name);
-    expect(span.closest('td')).not.toHaveAttribute('title');
 
     // Force the overflow the narrow phone column produces, then nudge the resize
     // listener the component uses to re-measure.
@@ -41,9 +41,9 @@ describe('PlayerCell', () => {
     Object.defineProperty(span, 'clientWidth', { configurable: true, value: 80 });
     fireEvent(window, new Event('resize'));
 
-    // The tooltip wraps the cell (not just the text), so the title lands on the td.
-    // Wrapping replaces the DOM node, so re-query rather than reuse the old span.
-    expect(screen.getByText(name).closest('td')).toHaveAttribute('title', name);
+    // The whole cell is the tap target, and the tooltip opens above it.
+    await userEvent.click(screen.getByRole('cell'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(name);
   });
 
   it('flags an unclaimed roster slot with a chip', () => {
