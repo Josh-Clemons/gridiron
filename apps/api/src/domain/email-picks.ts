@@ -1,4 +1,4 @@
-import { SLOTS, SLOT_LABELS } from '@gridiron/rules';
+import { SLOTS, SLOT_POINTS } from '@gridiron/rules';
 import type { Membership } from '../data/leagues';
 import { loadMemberPicks } from '../data/picks';
 import type { SeasonRow } from '../data/seasons';
@@ -26,10 +26,7 @@ export async function emailPicksToCommissioner(
     throw conflict('the commissioner has not set an email address');
   }
 
-  const [catalog, seasonPicks] = await Promise.all([
-    deps.teams(),
-    loadMemberPicks(deps, membership.memberId, season.id),
-  ]);
+  const seasonPicks = await loadMemberPicks(deps, membership.memberId, season.id);
 
   const bySlot = new Map(
     seasonPicks.filter((pick) => pick.week === week).map((pick) => [pick.slot, pick]),
@@ -37,14 +34,11 @@ export async function emailPicksToCommissioner(
 
   const lines = SLOTS.map((slot) => {
     const pick = bySlot.get(slot);
-    const teamName = pick === undefined ? undefined : catalog.resolve(pick.teamId)?.name;
-    return `${SLOT_LABELS[slot]}:`.padEnd(8) + (teamName ?? '(not picked)');
+    return `${SLOT_POINTS[slot]}: ${pick?.teamId ?? '(not picked)'}`;
   });
 
   const text = [
-    'Hi,',
-    '',
-    `${membership.displayName} emailed their week ${String(week)} picks in ${membership.leagueName}:`,
+    `${membership.displayName}'s Week ${String(week)} Picks:`,
     '',
     ...lines,
     '',

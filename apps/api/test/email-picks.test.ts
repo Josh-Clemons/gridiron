@@ -61,9 +61,9 @@ describe('emailing picks to the commissioner', () => {
     expect(message).toBeDefined();
     expect(message?.cc).toBe('guest@example.com');
     expect(message?.subject).toContain("Player's week 1 picks");
-    expect(message?.text).toContain('Kansas City Chiefs');
-    expect(message?.text).toContain('Buffalo Bills');
-    expect(message?.text).toContain('San Francisco 49ers');
+    expect(message?.text).toContain('5: KC');
+    expect(message?.text).toContain('3: BUF');
+    expect(message?.text).toContain('1: SF');
     expect(message?.text).toContain('guest@example.com');
   });
 
@@ -75,7 +75,7 @@ describe('emailing picks to the commissioner', () => {
     await guest.post(`/leagues/${String(leagueId)}/email-picks`);
 
     const message = harness.mailer.lastTo('mark@example.com');
-    expect(message?.text).toContain('Kansas City Chiefs');
+    expect(message?.text).toContain('5: KC');
     expect(message?.text).toContain('(not picked)');
   });
 

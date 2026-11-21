@@ -169,7 +169,7 @@ export function PickPage() {
                 sendPicks.mutate();
               }}
             >
-              Email my picks to the commissioner
+              Email picks to commissioner
             </Button>
           </span>
         </Tooltip>
