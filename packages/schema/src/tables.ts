@@ -349,6 +349,39 @@ export const pickReminders = pgTable(
   ],
 );
 
+/**
+ * The last "email my picks" send, per member per week.
+ *
+ * `fingerprint` is the canonical slot→team snapshot at send time. "Already sent"
+ * means the stored fingerprint equals the week's current picks — so editing a pick
+ * re-enables sending without any invalidation bookkeeping: the comparison is the
+ * state. Re-sending after a change overwrites the row, and the unique index keeps
+ * concurrent sends to one row.
+ */
+export const pickEmails = pgTable(
+  'pick_emails',
+  {
+    id: id(),
+    leagueMemberId: bigint('league_member_id', { mode: 'number' })
+      .notNull()
+      .references(() => leagueMembers.id, { onDelete: 'cascade' }),
+    seasonId: bigint('season_id', { mode: 'number' })
+      .notNull()
+      .references(() => seasons.id, { onDelete: 'cascade' }),
+    week: integer().notNull(),
+    fingerprint: text().notNull(),
+    sentAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('pick_emails_member_season_week_key').on(
+      table.leagueMemberId,
+      table.seasonId,
+      table.week,
+    ),
+    check('pick_emails_week_positive', sql`${table.week} >= 1`),
+  ],
+);
+
 // ---------------------------------------------------------------------------
 // Commissioner actions
 // -------------------------------------------------------------------------

@@ -147,8 +147,13 @@ const pickPath = (leagueId: number, season: SeasonArg, week: number, slot: Slot)
 /** Drop a slot's pick and put a new one in, keeping the board's slot order. */
 function withPick(board: Board, slot: Slot, teamId: string): Board {
   const others = board.picks.filter((pick) => pick.slot !== slot);
+  // A genuinely different pick means the emailed snapshot is stale — re-enable the
+  // email button now rather than waiting for the settled refetch. Re-picking the
+  // same team changes nothing, so the flag stays as it was.
+  const changed = board.picks.find((pick) => pick.slot === slot)?.teamId !== teamId;
   return {
     ...board,
+    picksEmailed: changed ? false : board.picksEmailed,
     picks: [
       ...others,
       {
@@ -169,6 +174,7 @@ function withPick(board: Board, slot: Slot, teamId: string): Board {
 
 const withoutPick = (board: Board, slot: Slot): Board => ({
   ...board,
+  picksEmailed: board.picks.some((pick) => pick.slot === slot) ? false : board.picksEmailed,
   picks: board.picks.filter((pick) => pick.slot !== slot),
 });
 

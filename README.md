@@ -105,6 +105,7 @@ GET    /leagues/:id/admin/export?season=YYYY  recreate the workbook from the dat
 GET    /leagues/:id/board?week=N      one week: games, your picks, everyone's totals
 PUT    /leagues/:id/picks/:week/:slot { "teamId": "KC" }
 DELETE /leagues/:id/picks/:week/:slot
+POST   /leagues/:id/email-picks?week=N  email your week's picks to the commissioner
 GET    /leagues/:id/standings?week=N
 GET    /leagues/:id/standings.csv?season=YYYY   totals, weekly points, and locked picks as CSV
 GET    /leagues/:id/standings?week=N  ranks plus each member's locked picks
@@ -115,6 +116,11 @@ GET    /health
 
 `?season=YYYY` is accepted anywhere a league is addressed and defaults to the newest
 season, so the history views in later phases are these same endpoints.
+
+`email-picks` requires all three picks, refuses past weeks, and refuses to re-send
+unchanged picks: the last send stores a fingerprint of the picks (`pick_emails`), and
+editing any pick re-enables sending. The board carries `openWeek` and `picksEmailed`
+so the button mirrors those guards.
 
 Two things are structural rather than checked-by-convention. The acting member is
 resolved from the session cookie and never read from a request body, and every write

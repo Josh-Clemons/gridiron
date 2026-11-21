@@ -79,6 +79,8 @@ const board: Board = {
   seasonPoints: 9,
   standings: [],
   seasonComplete: false,
+  openWeek: 3,
+  picksEmailed: false,
 };
 
 /** SF is already spent at Win, back in week 1 — rule 6. */

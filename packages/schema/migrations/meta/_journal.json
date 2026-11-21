@@ -57,6 +57,13 @@
       "when": 1795229035073,
       "tag": "0007_solid_viper",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795288714906,
+      "tag": "0008_noisy_tombstone",
+      "breakpoints": true
     }
   ]
 }

@@ -2,9 +2,11 @@ import type { Board, Game as WireGame, Pick as WirePick, WeekScore } from '@grid
 import { type Game, isLocked, scoreWeek, SLOTS } from '@gridiron/rules';
 import type { Membership } from '../data/leagues';
 import { listMembers } from '../data/leagues';
+import { loadPickEmailFingerprint } from '../data/pick-emails';
 import { loadGames, loadLeaguePicks, type PickRow } from '../data/picks';
-import type { SeasonRow } from '../data/seasons';
+import { currentWeek, type SeasonRow } from '../data/seasons';
 import type { Deps } from '../deps';
+import { picksFingerprint } from './email-picks';
 import { settledByWeek } from './history';
 import { computeStandings, groupGamesByWeek } from './standings';
 
@@ -25,10 +27,12 @@ export async function buildBoard(
 ): Promise<Board> {
   const now = deps.now();
 
-  const [games, leaguePicks, members] = await Promise.all([
+  const [games, leaguePicks, members, openWeek, lastSentFingerprint] = await Promise.all([
     loadGames(deps, season.id),
     loadLeaguePicks(deps, membership.leagueId, season.id),
     listMembers(deps, membership.leagueId),
+    currentWeek(deps, season),
+    loadPickEmailFingerprint(deps, membership.memberId, season.id, week),
   ]);
 
   const gamesByWeek = groupGamesByWeek(games);
@@ -62,6 +66,12 @@ export async function buildBoard(
     seasonPoints,
     standings,
     seasonComplete,
+    openWeek,
+    // "Already sent" is a comparison, not a flag: the stored fingerprint against the
+    // week's picks as they stand right now, so any edit re-enables the email button.
+    picksEmailed:
+      lastSentFingerprint !== null &&
+      lastSentFingerprint === picksFingerprint(myPicks.filter((pick) => pick.week === week)),
   };
 }
 

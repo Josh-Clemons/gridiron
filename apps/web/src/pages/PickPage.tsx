@@ -83,6 +83,8 @@ export function PickPage() {
     mutationFn: () => emailPicksToCommissioner(id, search.season, week),
     onSuccess: () => {
       toast.show('Your picks are on their way to the commissioner', 'success');
+      // Refetch so `picksEmailed` flips and the button disables immediately.
+      void queryClient.invalidateQueries({ queryKey: ['board', id] });
     },
     onError: (error) => {
       toast.show(errorMessage(error), 'error');
@@ -102,6 +104,17 @@ export function PickPage() {
   }
 
   const self = board.data.standings.find((row) => row.isSelf);
+
+  // The email button mirrors the server's guards, each with its own explanation.
+  const emailBlocked = !canEmail
+    ? 'The commissioner has not set an email address'
+    : board.data.week < board.data.openWeek
+      ? 'Past weeks cannot be emailed'
+      : board.data.picks.length < 3
+        ? 'Make all three picks first'
+        : board.data.picksEmailed
+          ? 'These picks have already been sent — change a pick to send again'
+          : null;
 
   return (
     <Stack spacing={2}>
@@ -152,18 +165,12 @@ export function PickPage() {
       />
 
       <Box display="flex" justifyContent="flex-end">
-        <Tooltip
-          title={
-            canEmail
-              ? "Email this week's picks to the commissioner"
-              : 'The commissioner has not set an email address'
-          }
-        >
+        <Tooltip title={emailBlocked ?? "Email this week's picks to the commissioner"}>
           <span>
             <Button
               variant="outlined"
               startIcon={<SendIcon />}
-              disabled={!canEmail}
+              disabled={emailBlocked !== null}
               loading={sendPicks.isPending}
               onClick={() => {
                 sendPicks.mutate();

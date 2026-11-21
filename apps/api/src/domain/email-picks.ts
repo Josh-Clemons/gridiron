@@ -1,9 +1,24 @@
-import { SLOTS, SLOT_POINTS } from '@gridiron/rules';
+import { SLOTS, SLOT_POINTS, type Slot } from '@gridiron/rules';
 import type { Membership } from '../data/leagues';
+import { loadPickEmailFingerprint, recordPickEmail } from '../data/pick-emails';
 import { loadMemberPicks } from '../data/picks';
-import type { SeasonRow } from '../data/seasons';
+import { currentWeek, type SeasonRow } from '../data/seasons';
 import type { Deps } from '../deps';
 import { conflict } from '../http/errors';
+
+/**
+ * The canonical slot→team snapshot of a week's picks, e.g. `win:KC|place:BUF|show:DAL`.
+ *
+ * "Already sent" means this string equals the one stored at the last send — so any
+ * pick change re-enables sending without invalidation bookkeeping. Slot order is
+ * fixed by SLOTS, so the same three picks always produce the same string.
+ */
+export function picksFingerprint(
+  weekPicks: readonly { readonly slot: Slot; readonly teamId: string }[],
+): string {
+  const bySlot = new Map(weekPicks.map((pick) => [pick.slot, pick.teamId]));
+  return SLOTS.map((slot) => `${slot}:${bySlot.get(slot) ?? '-'}`).join('|');
+}
 
 /**
  * Email the caller's picks for a week to the league's commissioner, copying the
@@ -13,6 +28,11 @@ import { conflict } from '../http/errors';
  * knows who the commissioner is, only the address the league's owner configured. The
  * picks are the caller's own (resolved from their membership), so there is no path by
  * which one member can email another member's picks anywhere.
+ *
+ * Guards, in order: an address must be set; the week must not be history; all three
+ * picks must be made (a partial email would just need a correction later); and the
+ * exact same picks must not have been sent already. Every guard is a conflict the
+ * UI also enforces — the server is the backstop, not the only check.
  */
 export async function emailPicksToCommissioner(
   deps: Deps,
@@ -26,16 +46,24 @@ export async function emailPicksToCommissioner(
     throw conflict('the commissioner has not set an email address');
   }
 
+  if (week < (await currentWeek(deps, season))) {
+    throw conflict('past weeks cannot be emailed');
+  }
+
   const seasonPicks = await loadMemberPicks(deps, membership.memberId, season.id);
+  const weekPicks = seasonPicks.filter((pick) => pick.week === week);
+  if (weekPicks.length < SLOTS.length) {
+    throw conflict('make all three picks before emailing');
+  }
 
-  const bySlot = new Map(
-    seasonPicks.filter((pick) => pick.week === week).map((pick) => [pick.slot, pick]),
-  );
+  const fingerprint = picksFingerprint(weekPicks);
+  const lastSent = await loadPickEmailFingerprint(deps, membership.memberId, season.id, week);
+  if (lastSent === fingerprint) {
+    throw conflict('these picks have already been sent — change a pick to send again');
+  }
 
-  const lines = SLOTS.map((slot) => {
-    const pick = bySlot.get(slot);
-    return `${SLOT_POINTS[slot]}: ${pick?.teamId ?? '(not picked)'}`;
-  });
+  const bySlot = new Map(weekPicks.map((pick) => [pick.slot, pick]));
+  const lines = SLOTS.map((slot) => `${SLOT_POINTS[slot]}: ${bySlot.get(slot)?.teamId ?? '-'}`);
 
   const text = [
     `${membership.displayName}'s Week ${String(week)} Picks:`,
@@ -53,4 +81,6 @@ export async function emailPicksToCommissioner(
     subject: `Gridiron: ${membership.displayName}'s week ${String(week)} picks`,
     text,
   });
+
+  await recordPickEmail(deps, membership.memberId, season.id, week, fingerprint);
 }

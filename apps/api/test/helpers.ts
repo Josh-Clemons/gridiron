@@ -22,6 +22,7 @@ const MUTABLE_TABLES = [
   'pick_corrections',
   'picks',
   'pick_reminders',
+  'pick_emails',
   'sessions',
   'password_reset_tokens',
   'champions',

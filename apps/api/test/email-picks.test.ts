@@ -1,3 +1,4 @@
+import { games } from '@gridiron/schema';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ApiClient, createHarness, insertGames, type Harness, signUp } from './helpers';
 
@@ -45,14 +46,18 @@ async function setCommissionerEmail(owner: ApiClient, leagueId: number): Promise
   expect(response.status).toBe(200);
 }
 
+async function completeWeekOnePicks(guest: ApiClient, leagueId: number): Promise<void> {
+  await guest.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' });
+  await guest.put(`/leagues/${String(leagueId)}/picks/1/place`, { teamId: 'BUF' });
+  await guest.put(`/leagues/${String(leagueId)}/picks/1/show`, { teamId: 'SF' });
+}
+
 describe('emailing picks to the commissioner', () => {
   it("emails a member's picks to the commissioner with a copy to the member", async () => {
     const { owner, guest, leagueId } = await leagueWithOwnerAndGuest();
     await setCommissionerEmail(owner, leagueId);
 
-    await guest.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' });
-    await guest.put(`/leagues/${String(leagueId)}/picks/1/place`, { teamId: 'BUF' });
-    await guest.put(`/leagues/${String(leagueId)}/picks/1/show`, { teamId: 'SF' });
+    await completeWeekOnePicks(guest, leagueId);
 
     const response = await guest.post(`/leagues/${String(leagueId)}/email-picks`);
     expect(response.status).toBe(204);
@@ -67,16 +72,88 @@ describe('emailing picks to the commissioner', () => {
     expect(message?.text).toContain('guest@example.com');
   });
 
-  it('marks slots that were never picked', async () => {
+  it('rejects until all three picks are made', async () => {
     const { owner, guest, leagueId } = await leagueWithOwnerAndGuest();
     await setCommissionerEmail(owner, leagueId);
     await guest.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' });
 
-    await guest.post(`/leagues/${String(leagueId)}/email-picks`);
+    const response = await guest.post<{ error: { message: string } }>(
+      `/leagues/${String(leagueId)}/email-picks`,
+    );
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toContain('all three picks');
+    expect(harness.mailer.lastTo('mark@example.com')).toBeUndefined();
+  });
+
+  it('rejects a duplicate send of unchanged picks', async () => {
+    const { owner, guest, leagueId } = await leagueWithOwnerAndGuest();
+    await setCommissionerEmail(owner, leagueId);
+    await completeWeekOnePicks(guest, leagueId);
+
+    expect((await guest.post(`/leagues/${String(leagueId)}/email-picks`)).status).toBe(204);
+    const sentCount = harness.mailer.sent.length;
+
+    const again = await guest.post<{ error: { message: string } }>(
+      `/leagues/${String(leagueId)}/email-picks`,
+    );
+    expect(again.status).toBe(409);
+    expect(again.body.error.message).toContain('already been sent');
+    expect(harness.mailer.sent.length).toBe(sentCount);
+  });
+
+  it('allows a re-send after a pick changes, with the updated picks', async () => {
+    const { owner, guest, leagueId } = await leagueWithOwnerAndGuest();
+    await setCommissionerEmail(owner, leagueId);
+    await completeWeekOnePicks(guest, leagueId);
+    expect((await guest.post(`/leagues/${String(leagueId)}/email-picks`)).status).toBe(204);
+
+    await guest.put(`/leagues/${String(leagueId)}/picks/1/show`, { teamId: 'SEA' });
+    const resend = await guest.post(`/leagues/${String(leagueId)}/email-picks`);
+    expect(resend.status).toBe(204);
 
     const message = harness.mailer.lastTo('mark@example.com');
-    expect(message?.text).toContain('5: KC');
-    expect(message?.text).toContain('(not picked)');
+    expect(message?.text).toContain('1: SEA');
+    expect(message?.text).not.toContain('1: SF');
+
+    // The re-send replaced the fingerprint: the new picks are now the sent ones.
+    const again = await guest.post(`/leagues/${String(leagueId)}/email-picks`);
+    expect(again.status).toBe(409);
+  });
+
+  it('rejects a past week', async () => {
+    const { owner, guest, leagueId } = await leagueWithOwnerAndGuest();
+    await setCommissionerEmail(owner, leagueId);
+    // Finish every week-1 game (the only games so far) so week 2 is the live one.
+    await harness.db.update(games).set({ status: 'final' });
+    await insertGames(harness.db, 2026, 2, [
+      { home: 'DAL', away: 'PHI', kickoff: new Date('2026-09-20T17:00:00Z') },
+    ]);
+
+    const response = await guest.post<{ error: { message: string } }>(
+      `/leagues/${String(leagueId)}/email-picks?week=1`,
+    );
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toContain('past weeks');
+    expect(harness.mailer.lastTo('mark@example.com')).toBeUndefined();
+  });
+
+  it('the board tracks whether the current picks have been sent', async () => {
+    const { owner, guest, leagueId } = await leagueWithOwnerAndGuest();
+    await setCommissionerEmail(owner, leagueId);
+    await completeWeekOnePicks(guest, leagueId);
+
+    type BoardView = { openWeek: number; picksEmailed: boolean };
+    const before = await guest.get<BoardView>(`/leagues/${String(leagueId)}/board`);
+    expect(before.body.openWeek).toBe(1);
+    expect(before.body.picksEmailed).toBe(false);
+
+    await guest.post(`/leagues/${String(leagueId)}/email-picks`);
+    const sent = await guest.get<BoardView>(`/leagues/${String(leagueId)}/board`);
+    expect(sent.body.picksEmailed).toBe(true);
+
+    await guest.put(`/leagues/${String(leagueId)}/picks/1/place`, { teamId: 'NYJ' });
+    const edited = await guest.get<BoardView>(`/leagues/${String(leagueId)}/board`);
+    expect(edited.body.picksEmailed).toBe(false);
   });
 
   it('rejects when no commissioner email has been set', async () => {

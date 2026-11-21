@@ -109,6 +109,17 @@ export const boardSchema = z.object({
    * left to do.
    */
   seasonComplete: z.boolean(),
+  /**
+   * The live week — the earliest with a game still to finish. Weeks before it are
+   * history: their picks are locked and can no longer be emailed to the commissioner.
+   */
+  openWeek: weekSchema,
+  /**
+   * True when this week's picks, exactly as they stand, have already been emailed to
+   * the commissioner. Editing any pick makes it false again — the comparison is
+   * against a fingerprint of the picks at send time, not a bare "sent" flag.
+   */
+  picksEmailed: z.boolean(),
 });
 
 /**
