@@ -89,4 +89,14 @@ describe('StandingsTable picks matrix', () => {
     expect(screen.getByText('Mark')).toBeInTheDocument();
     expect(screen.getByText('Josh')).toBeInTheDocument();
   });
+
+  it('flags unclaimed roster slots with a chip', () => {
+    const withUnclaimed: Row[] = rows.map((row) =>
+      row.memberId === 2 ? Object.assign({}, row, { claimed: false }) : row,
+    );
+    renderTable({ rows: withUnclaimed });
+    // Only the unclaimed member carries the chip. (It is hidden on phones via a
+    // responsive style, which jsdom does not apply — that half is checked on device.)
+    expect(screen.getAllByText('Unclaimed')).toHaveLength(1);
+  });
 });

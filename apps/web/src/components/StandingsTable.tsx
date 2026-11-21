@@ -11,6 +11,7 @@ import type { LeaguePick, StandingRow } from '@gridiron/contracts';
 import { SLOTS, SLOT_LABELS } from '@gridiron/rules';
 import { useMemo } from 'react';
 import { PickCell } from './PickCells';
+import { PlayerName } from './PlayerName';
 
 export interface StandingsTableProps {
   /**
@@ -29,7 +30,7 @@ export interface StandingsTableProps {
 
 const COMPACT_ROWS = 5;
 /** Width of the pinned rank column; the player column sticks just to its right. */
-const RANK_WIDTH = 40;
+const RANK_WIDTH = 28;
 
 // The pinned block (rank + player) needs an opaque background so scrolling cells
 // don't show through it, and it must match the row's own highlight when it's you.
@@ -66,17 +67,20 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
           <TableRow>
             <TableCell
               width={RANK_WIDTH}
-              sx={
-                showPicks
+              align="center"
+              sx={{
+                px: 0.5,
+                ...(showPicks
                   ? { position: 'sticky', left: 0, zIndex: 3, bgcolor: 'background.paper' }
-                  : undefined
-              }
+                  : {}),
+              }}
             >
               #
             </TableCell>
             <TableCell
-              sx={
-                showPicks
+              sx={{
+                pl: 1,
+                ...(showPicks
                   ? {
                       position: 'sticky',
                       left: RANK_WIDTH,
@@ -85,8 +89,8 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                       borderRight: '1px solid',
                       borderColor: 'divider',
                     }
-                  : undefined
-              }
+                  : {}),
+              }}
             >
               Player
             </TableCell>
@@ -98,8 +102,12 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                   </Typography>
                 </TableCell>
               ))}
-            <TableCell align="right">Wk {week}</TableCell>
-            <TableCell align="right">Season</TableCell>
+            <TableCell align="right" sx={{ px: { xs: 0.5, sm: 2 } }}>
+              Wk {week}
+            </TableCell>
+            <TableCell align="right" sx={{ px: { xs: 0.5, sm: 2 } }}>
+              Tot
+            </TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -114,17 +122,20 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
             return (
               <TableRow key={row.memberId} selected={row.isSelf} sx={gap}>
                 <TableCell
-                  sx={
-                    showPicks
+                  align="center"
+                  sx={{
+                    px: 0.5,
+                    ...(showPicks
                       ? { position: 'sticky', left: 0, zIndex: 2, bgcolor: pinnedBg(row.isSelf) }
-                      : undefined
-                  }
+                      : {}),
+                  }}
                 >
                   {row.rank}
                 </TableCell>
                 <TableCell
-                  sx={
-                    showPicks
+                  sx={{
+                    pl: 1,
+                    ...(showPicks
                       ? {
                           position: 'sticky',
                           left: RANK_WIDTH,
@@ -132,19 +143,24 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                           bgcolor: pinnedBg(row.isSelf),
                           borderRight: '1px solid',
                           borderColor: 'divider',
-                          maxWidth: 200,
+                          maxWidth: { xs: 132, sm: 200 },
                         }
-                      : undefined
-                  }
+                      : {}),
+                  }}
                 >
-                  <Box display="flex" alignItems="center" gap={0.75}>
-                    <Typography variant="body2" fontWeight={row.isSelf ? 700 : 400} noWrap>
-                      {row.displayName}
-                    </Typography>
+                  <Box display="flex" alignItems="center" gap={0.75} minWidth={0}>
+                    <PlayerName name={row.displayName} bold={row.isSelf} />
                     {!row.claimed && (
                       // A roster slot the importer created that nobody has registered
                       // against yet. Their picks and score are real; the account isn't.
-                      <Chip label="Unclaimed" size="small" variant="outlined" />
+                      // Hidden on phones, where the pinned column needs every pixel for
+                      // the name and the picks matrix; the full chip returns on sm+.
+                      <Chip
+                        label="Unclaimed"
+                        size="small"
+                        variant="outlined"
+                        sx={{ display: { xs: 'none', sm: 'inline-flex' }, flexShrink: 0 }}
+                      />
                     )}
                   </Box>
                 </TableCell>
@@ -154,8 +170,10 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                       <PickCell pick={bySlot.get(slot)} />
                     </TableCell>
                   ))}
-                <TableCell align="right">{row.weekPoints}</TableCell>
-                <TableCell align="right">
+                <TableCell align="right" sx={{ px: { xs: 0.5, sm: 2 } }}>
+                  {row.weekPoints}
+                </TableCell>
+                <TableCell align="right" sx={{ px: { xs: 0.5, sm: 2 } }}>
                   <Typography variant="body2" fontWeight={700}>
                     {row.seasonPoints}
                   </Typography>
