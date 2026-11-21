@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Deploy the gridironpicks.us frontend, or roll it back. Handles lint, typecheck, build, atomic promotion with auto-rollback, and one-step rollback. Use when the user asks to deploy, ship, push the site live, or roll back.
+description: Deploy the gridironpicks.us frontend, or roll it back. Handles format, lint, typecheck, build, atomic promotion with auto-rollback, and one-step rollback. Use when the user asks to deploy, ship, push the site live, or roll back.
 ---
 
 # Deploy — gridironpicks.us
@@ -54,7 +54,7 @@ sudo mkdir -p /var/www/gridiron/builds && sudo chown -R josh:josh /var/www/gridi
 **What it does:**
 
 1. Aborts if the git working tree is dirty — tell the user exactly which files
-2. `pnpm lint`, `pnpm --filter @gridiron/web typecheck`, `pnpm build:web` — aborts on any failure
+2. `pnpm format:check`, `pnpm lint`, `pnpm --filter @gridiron/web typecheck`, `pnpm build:web` — aborts on any failure
 3. rsyncs `apps/web/dist/` to `builds/build-<git-hash>-<dist-fp>/`, where `<dist-fp>`
    is a hash of the built output — so the same commit built twice gets its own
    directory rather than being rsynced over while production serves it

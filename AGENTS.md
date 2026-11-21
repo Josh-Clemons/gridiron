@@ -61,7 +61,7 @@ deploy/             docker-compose.yml (source of truth), symlinked into ~/Appli
 - **Source-of-truth configs are symlinked into place** (e.g. `deploy/docker-compose.yml`
   → `~/Applications/gridiron/docker-compose.yml`); editing the repo file deploys it.
 - **Branch strategy:** phase-named feature branches (e.g. `phase-6-hall-of-fame`).
-- `pnpm check` (lint + typecheck + test) must pass before finishing work.
+- `pnpm check` (format + lint + typecheck + test) must pass before finishing work.
 
 ---
 

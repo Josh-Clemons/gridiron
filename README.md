@@ -36,7 +36,7 @@ There is exactly one place a rule is written.
 
 ```bash
 pnpm install
-pnpm check          # lint + typecheck + test
+pnpm check          # format + lint + typecheck + test
 pnpm dev            # API on :8083 and the web app on :5173, together
 pnpm dev:api        # just one of them
 pnpm dev:web

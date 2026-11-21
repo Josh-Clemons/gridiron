@@ -44,8 +44,12 @@ echo "=== Deploy gridironpicks.us: ${GIT_HASH} ==="
 echo "    ${GIT_MSG}"
 echo ""
 
-# ── 4. Lint, typecheck, build ───────────────────────────────────────────────
+# ── 4. Format, lint, typecheck, build ───────────────────────────────────────
 
+echo "→ Checking formatting..."
+pnpm format:check
+
+echo ""
 echo "→ Linting..."
 pnpm lint
 
