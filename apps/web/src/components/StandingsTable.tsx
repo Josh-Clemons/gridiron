@@ -151,7 +151,7 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                 {showPicks &&
                   SLOTS.map((slot) => (
                     <TableCell key={slot} align="center" sx={{ px: 0.5 }}>
-                      <PickCell slot={slot} pick={bySlot.get(slot)} />
+                      <PickCell pick={bySlot.get(slot)} />
                     </TableCell>
                   ))}
                 <TableCell align="right">{row.weekPoints}</TableCell>

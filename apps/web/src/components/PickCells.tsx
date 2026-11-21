@@ -5,10 +5,8 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 import type { LeaguePick } from '@gridiron/contracts';
-import type { Slot } from '@gridiron/rules';
 
 export interface PickCellProps {
-  readonly slot: Slot;
   /** The member's locked pick for this slot, or undefined when the slot is open. */
   readonly pick: LeaguePick | undefined;
 }
@@ -16,12 +14,14 @@ export interface PickCellProps {
 /**
  * One slot of the standings matrix, dense enough to sit 72 rows deep.
  *
- * The team code is the thing you compare down a column, so it leads; the outcome is
- * a small mark beside it. The slot's tint carries the Win/Place/Show identity the
- * rest of the app uses, but there is no logo here — 216 of them on a phone is weight
- * and noise the pick grid can afford and a comparison table cannot.
+ * The team code is the thing you compare down a column, so it leads. The background
+ * says whether the pick was right — green for a win, red for a loss, and no tint at
+ * all until the game decides — so a column reads as a strip of results at a glance.
+ * A small mark beside the code keeps the same signal available without relying on
+ * colour alone. No logo: 216 of them on a phone is weight a comparison table can't
+ * afford.
  */
-export function PickCell({ slot, pick }: PickCellProps) {
+export function PickCell({ pick }: PickCellProps) {
   if (pick === undefined) {
     // Genuinely empty — never picked, or rejected once its game kicked off. Scores 0.
     return (
@@ -40,7 +40,13 @@ export function PickCell({ slot, pick }: PickCellProps) {
         px: 0.75,
         py: 0.25,
         borderRadius: 1,
-        bgcolor: (theme) => alpha(theme.palette.slot[slot].main, 0.12),
+        // Undecided games stay untinted; only a settled result earns a colour.
+        bgcolor: (theme) =>
+          pick.outcome === 'win'
+            ? alpha(theme.palette.success.main, 0.16)
+            : pick.outcome === 'loss'
+              ? alpha(theme.palette.error.main, 0.14)
+              : 'transparent',
       }}
     >
       <Typography variant="caption" sx={{ fontWeight: 700, lineHeight: 1.4 }}>
@@ -57,7 +63,7 @@ function OutcomeMark({ outcome }: { readonly outcome: LeaguePick['outcome'] }) {
     return <CheckIcon sx={{ fontSize: 14, color: 'success.main' }} aria-label="won" />;
   }
   if (outcome === 'loss') {
-    return <CloseIcon sx={{ fontSize: 14, color: 'text.disabled' }} aria-label="lost" />;
+    return <CloseIcon sx={{ fontSize: 14, color: 'error.main' }} aria-label="lost" />;
   }
   return <RemoveIcon sx={{ fontSize: 14, color: 'text.disabled' }} aria-label="pending" />;
 }
