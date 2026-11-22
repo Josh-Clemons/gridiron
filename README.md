@@ -197,8 +197,9 @@ Betting lines (DraftKings spread and over/under) ride along in the same payload,
 only for upcoming games — ESPN strips odds at kickoff and historical seasons have
 none. Sync captures them into `games.spread` / `games.over_under` while a game is
 still open, refreshes them as lines move, and keeps the last captured values once
-ESPN drops them. The pick page shows them quietly beside each kickoff (`BUF -16.5 ·
-O/U 44.5`); games with no captured line show nothing.
+ESPN drops them. The pick page shows them quietly: each team's card in the picker
+carries its own spread (`-6.5` / `+6.5`, `PK` for even), and the total sits beside the
+kickoff (`O/U 44.5`). Games with no captured line show nothing.
 
 ```bash
 pnpm sync schedule                 # every week of the current season

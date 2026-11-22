@@ -23,16 +23,22 @@ import {
   type TeamOption,
 } from '@gridiron/rules';
 import { useMemo } from 'react';
-import { formatCountdown, formatKickoff } from '../lib/format';
+import { formatCountdown, formatKickoff, formatSpread, formatTotal } from '../lib/format';
 import { reasonFor } from '../lib/rejections';
+
+/** The captured betting line for one game. Spread is the home team's handicap. */
+export interface GameOdds {
+  readonly spread: number | null;
+  readonly overUnder: number | null;
+}
 
 export interface TeamPickerDialogProps {
   readonly open: boolean;
   readonly slot: Slot;
   readonly week: number;
   readonly games: readonly Game[];
-  /** Betting line per game id, preformatted — null where no line was captured. */
-  readonly lines: ReadonlyMap<string, string | null>;
+  /** Betting line per game id — absent where no line was captured. */
+  readonly odds: ReadonlyMap<string, GameOdds>;
   readonly seasonPicks: readonly Pick[];
   readonly now: Date;
   readonly teams: ReadonlyMap<string, Team>;
@@ -56,7 +62,7 @@ export interface TeamPickerDialogProps {
  * would be refused there.
  */
 export function TeamPickerDialog(props: TeamPickerDialogProps) {
-  const { open, slot, week, games, lines, seasonPicks, now, teams, currentTeamId } = props;
+  const { open, slot, week, games, odds, seasonPicks, now, teams, currentTeamId } = props;
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -106,7 +112,7 @@ export function TeamPickerDialog(props: TeamPickerDialogProps) {
               <GameRow
                 key={game.id}
                 game={game}
-                line={lines.get(game.id)}
+                odds={odds.get(game.id)}
                 now={now}
                 teams={teams}
                 away={byTeam.get(game.awayTeam)}
@@ -132,7 +138,7 @@ export function TeamPickerDialog(props: TeamPickerDialogProps) {
 
 function GameRow({
   game,
-  line,
+  odds,
   now,
   teams,
   away,
@@ -141,7 +147,7 @@ function GameRow({
   onSelect,
 }: {
   game: Game;
-  line: string | null | undefined;
+  odds: GameOdds | undefined;
   now: Date;
   teams: ReadonlyMap<string, Team>;
   away: TeamOption | undefined;
@@ -150,6 +156,10 @@ function GameRow({
   onSelect: (teamId: string) => void;
 }) {
   const locked = now.getTime() >= game.kickoff.getTime();
+  const total = formatTotal(odds?.overUnder ?? null);
+  // The stored spread is the home handicap; the away side is its mirror.
+  const homeSpread = formatSpread(odds?.spread ?? null);
+  const awaySpread = formatSpread(odds == null || odds.spread === null ? null : -odds.spread);
 
   return (
     <Box>
@@ -158,18 +168,20 @@ function GameRow({
         <Typography variant="caption" color="text.secondary">
           {formatKickoff(game.kickoff)}
           {!locked && ` · ${formatCountdown(game.kickoff, now)}`}
-          {line != null && ` · ${line}`}
+          {total !== null && ` · ${total}`}
         </Typography>
       </Stack>
       <Stack direction="row" spacing={1}>
         <TeamButton
           option={away}
+          spread={awaySpread}
           teams={teams}
           selected={currentTeamId === game.awayTeam}
           onSelect={onSelect}
         />
         <TeamButton
           option={home}
+          spread={homeSpread}
           teams={teams}
           selected={currentTeamId === game.homeTeam}
           onSelect={onSelect}
@@ -181,11 +193,13 @@ function GameRow({
 
 function TeamButton({
   option,
+  spread,
   teams,
   selected,
   onSelect,
 }: {
   option: TeamOption | undefined;
+  spread: string | null;
   teams: ReadonlyMap<string, Team>;
   selected: boolean;
   onSelect: (teamId: string) => void;
@@ -216,11 +230,24 @@ function TeamButton({
         minWidth: 0,
       }}
     >
-      <Typography variant="subtitle2" component="span" sx={{ fontWeight: 700 }}>
+      <Typography
+        variant="subtitle2"
+        component="span"
+        sx={{ fontWeight: 700, display: 'flex', alignItems: 'baseline', width: '100%' }}
+      >
         {option.teamId}
         <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.7 }}>
           {option.isHome ? 'vs' : '@'} {option.opponent}
         </Typography>
+        {spread !== null && (
+          <Typography
+            component="span"
+            variant="caption"
+            sx={{ ml: 'auto', pl: 0.5, opacity: 0.7, whiteSpace: 'nowrap' }}
+          >
+            {spread}
+          </Typography>
+        )}
       </Typography>
       <Typography
         component="span"

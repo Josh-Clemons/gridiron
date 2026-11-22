@@ -1,5 +1,3 @@
-import type { Game } from '@gridiron/contracts';
-
 /**
  * Times are always shown in the player's own zone. The pool spans four of them and a
  * kickoff is only useful as "when do I have to decide by".
@@ -41,20 +39,17 @@ export function formatCountdown(kickoff: Date, now: Date): string {
 export const matchup = (away: string, home: string): string => `${away} @ ${home}`;
 
 /**
- * The betting line as one short string — `BUF -16.5 · O/U 44.5` — or null when no
- * line was captured. The favourite is named with a negative number, the way lines
- * are read aloud; a zero spread is a pick'em (`PK`).
+ * A team's side of the spread, the way lines are read aloud: favourite `-6.5`,
+ * underdog `+6.5`, always one decimal. A zero spread is a pick'em (`PK`). Null when
+ * no line was captured — the card then shows nothing.
  */
-export function formatLine(game: Game): string | null {
-  const parts: string[] = [];
-  if (game.spread !== null) {
-    if (game.spread === 0) {
-      parts.push('PK');
-    } else {
-      const favourite = game.spread < 0 ? game.homeTeam : game.awayTeam;
-      parts.push(`${favourite} -${String(Math.abs(game.spread))}`);
-    }
-  }
-  if (game.overUnder !== null) parts.push(`O/U ${String(game.overUnder)}`);
-  return parts.length === 0 ? null : parts.join(' · ');
+export function formatSpread(spread: number | null): string | null {
+  if (spread === null) return null;
+  if (spread === 0) return 'PK';
+  return `${spread < 0 ? '-' : '+'}${Math.abs(spread).toFixed(1)}`;
+}
+
+/** The game's total, e.g. `O/U 44.5`, or null when no line was captured. */
+export function formatTotal(overUnder: number | null): string | null {
+  return overUnder === null ? null : `O/U ${String(overUnder)}`;
 }

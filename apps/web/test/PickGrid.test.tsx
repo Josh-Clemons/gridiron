@@ -164,15 +164,19 @@ describe('PickGrid', () => {
     expect(screen.getByText(/DEN kicked off/u)).toBeInTheDocument();
   });
 
-  it('shows the betting line beside the kickoff, and nothing when there is none', async () => {
+  it('shows each team\u2019s spread on its card and the total beside the kickoff', async () => {
     const { user } = renderGrid();
 
     await user.click(screen.getByRole('button', { name: 'Place slot' }));
 
-    // Away favourite: the spread is the home handicap, so BUF (away) is named.
-    expect(screen.getByText(/BUF -6\.5 · O\/U 43\.5/u)).toBeInTheDocument();
-    // The played DEN–KC game keeps its captured line; SEA–SF has none, so only two.
-    expect(screen.getByText(/KC -2\.5 · O\/U 46/u)).toBeInTheDocument();
+    // The stored spread is the home handicap (NYJ +6.5), mirrored onto BUF's card.
+    expect(screen.getByText('-6.5')).toBeInTheDocument();
+    expect(screen.getByText('+6.5')).toBeInTheDocument();
+    // The played DEN–KC game keeps its captured line; SEA–SF has none.
+    expect(screen.getByText('-2.5')).toBeInTheDocument();
+    expect(screen.getByText('+2.5')).toBeInTheDocument();
+    expect(screen.getByText(/O\/U 43\.5/u)).toBeInTheDocument();
+    expect(screen.getByText(/O\/U 46/u)).toBeInTheDocument();
     expect(screen.getAllByText(/O\/U/u)).toHaveLength(2);
   });
 

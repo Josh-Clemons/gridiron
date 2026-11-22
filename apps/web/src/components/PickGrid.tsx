@@ -3,7 +3,6 @@ import type { Board, Team } from '@gridiron/contracts';
 import { availableTeamsFor, findGame, type Pick, type Slot, SLOTS } from '@gridiron/rules';
 import { useMemo, useState } from 'react';
 import { toRulesGames } from '../lib/board';
-import { formatLine } from '../lib/format';
 import { SlotCard } from './SlotCard';
 import { TeamPickerDialog } from './TeamPickerDialog';
 
@@ -31,8 +30,14 @@ export function PickGrid({ board, seasonPicks, teams, now, onSelect, onClear }: 
   const games = useMemo(() => toRulesGames(board.games), [board.games]);
 
   // Lines are display data keyed by game id — the engine's `Game` knows nothing of them.
-  const lines = useMemo(
-    () => new Map(board.games.map((game) => [String(game.id), formatLine(game)])),
+  const odds = useMemo(
+    () =>
+      new Map(
+        board.games.map((game) => [
+          String(game.id),
+          { spread: game.spread, overUnder: game.overUnder },
+        ]),
+      ),
     [board.games],
   );
 
@@ -90,7 +95,7 @@ export function PickGrid({ board, seasonPicks, teams, now, onSelect, onClear }: 
           slot={openSlot}
           week={board.week}
           games={games}
-          lines={lines}
+          odds={odds}
           seasonPicks={seasonPicks}
           now={now}
           teams={teams}
