@@ -29,7 +29,55 @@ describe('parsing a scheduled week', () => {
       expect(Number.isNaN(game.kickoff.getTime())).toBe(false);
       expect(game.week).toBe(1);
       expect(game.homeTeam).not.toBe(game.awayTeam);
+      // The recorded fixture predates odds being posted — absence must parse to null.
+      expect(game.spread).toBeNull();
+      expect(game.overUnder).toBeNull();
     }
+  });
+
+  it('reads the betting line when ESPN carries one', () => {
+    // Trimmed from a real upcoming-game payload: spread is the home handicap.
+    const payload = {
+      events: [
+        {
+          id: '99',
+          date: '2026-11-22T18:00Z',
+          status: { type: { name: 'STATUS_SCHEDULED', state: 'pre', completed: false } },
+          competitions: [
+            {
+              competitors: [
+                { homeAway: 'home', team: { abbreviation: 'BUF' } },
+                { homeAway: 'away', team: { abbreviation: 'MIA' } },
+              ],
+              odds: [{ details: 'BUF -16.5', spread: -16.5, overUnder: 44.5 }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const [game] = parseScoreboard(payload, { year: 2026, week: 11 });
+    expect(game).toMatchObject({ spread: -16.5, overUnder: 44.5 });
+  });
+
+  it('tolerates a partial or empty odds object', () => {
+    const base = {
+      id: '99',
+      date: '2026-11-22T18:00Z',
+      status: { type: { name: 'STATUS_SCHEDULED', state: 'pre', completed: false } },
+      competitions: [
+        {
+          competitors: [
+            { homeAway: 'home', team: { abbreviation: 'BUF' } },
+            { homeAway: 'away', team: { abbreviation: 'MIA' } },
+          ],
+          odds: [{}],
+        },
+      ],
+    };
+
+    const [game] = parseScoreboard({ events: [base] }, { year: 2026, week: 11 });
+    expect(game).toMatchObject({ spread: null, overUnder: null });
   });
 
   it('keeps home and away the right way round', () => {

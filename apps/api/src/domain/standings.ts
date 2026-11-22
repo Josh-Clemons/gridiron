@@ -140,8 +140,8 @@ export function computeStandings(input: StandingsInput): StandingRow[] {
  * week turns standings into millions of comparisons. Pre-grouping keeps it to the ~16
  * games that could possibly match.
  */
-export function groupGamesByWeek(games: readonly Game[]): Map<number, Game[]> {
-  const byWeek = new Map<number, Game[]>();
+export function groupGamesByWeek<G extends Game>(games: readonly G[]): Map<number, G[]> {
+  const byWeek = new Map<number, G[]>();
   for (const game of games) {
     let list = byWeek.get(game.week);
     if (list === undefined) {

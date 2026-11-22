@@ -127,6 +127,8 @@ function applyWeek(
         kickoff: games.kickoff,
         status: games.status,
         winnerTeamId: games.winnerTeamId,
+        spread: games.spread,
+        overUnder: games.overUnder,
       })
       .from(games)
       .where(and(eq(games.seasonId, season.id), inArray(games.externalId, externalIds)));
@@ -147,6 +149,10 @@ function applyWeek(
         kickoff: entry.game.kickoff,
         status: entry.game.status,
         winnerTeamId: entry.winnerTeamId,
+        // ESPN drops odds at kickoff, so a null here means "no longer offered", not
+        // "no line" — keep the last captured values rather than wiping them.
+        spread: entry.game.spread ?? current?.spread ?? null,
+        overUnder: entry.game.overUnder ?? current?.overUnder ?? null,
         externalId: entry.game.externalId,
       };
 
@@ -172,6 +178,8 @@ function applyWeek(
           kickoff: values.kickoff,
           status: values.status,
           winnerTeamId: values.winnerTeamId,
+          spread: values.spread,
+          overUnder: values.overUnder,
           updatedAt: now,
         })
         .where(eq(games.id, current.id));
@@ -224,6 +232,8 @@ interface Comparable {
   readonly kickoff: Date;
   readonly status: 'scheduled' | 'final';
   readonly winnerTeamId: number | null;
+  readonly spread: number | null;
+  readonly overUnder: number | null;
 }
 
 function matches(current: Comparable, next: Comparable): boolean {
@@ -233,7 +243,9 @@ function matches(current: Comparable, next: Comparable): boolean {
     current.awayTeamId === next.awayTeamId &&
     current.kickoff.getTime() === next.kickoff.getTime() &&
     current.status === next.status &&
-    current.winnerTeamId === next.winnerTeamId
+    current.winnerTeamId === next.winnerTeamId &&
+    current.spread === next.spread &&
+    current.overUnder === next.overUnder
   );
 }
 

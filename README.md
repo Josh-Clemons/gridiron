@@ -193,6 +193,13 @@ schema in `apps/api/src/sync/espn.ts`, so a shape change is a parse error in one
 with a message naming the field — not silently-zero scores in week 6. An empty week is
 an error, never "no games".
 
+Betting lines (DraftKings spread and over/under) ride along in the same payload, but
+only for upcoming games — ESPN strips odds at kickoff and historical seasons have
+none. Sync captures them into `games.spread` / `games.over_under` while a game is
+still open, refreshes them as lines move, and keeps the last captured values once
+ESPN drops them. The pick page shows them quietly beside each kickoff (`BUF -16.5 ·
+O/U 44.5`); games with no captured line show nothing.
+
 ```bash
 pnpm sync schedule                 # every week of the current season
 pnpm sync schedule --season 2020   # backfill a finished season, results included

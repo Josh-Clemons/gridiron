@@ -31,6 +31,8 @@ export interface TeamPickerDialogProps {
   readonly slot: Slot;
   readonly week: number;
   readonly games: readonly Game[];
+  /** Betting line per game id, preformatted — null where no line was captured. */
+  readonly lines: ReadonlyMap<string, string | null>;
   readonly seasonPicks: readonly Pick[];
   readonly now: Date;
   readonly teams: ReadonlyMap<string, Team>;
@@ -54,7 +56,7 @@ export interface TeamPickerDialogProps {
  * would be refused there.
  */
 export function TeamPickerDialog(props: TeamPickerDialogProps) {
-  const { open, slot, week, games, seasonPicks, now, teams, currentTeamId } = props;
+  const { open, slot, week, games, lines, seasonPicks, now, teams, currentTeamId } = props;
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -104,6 +106,7 @@ export function TeamPickerDialog(props: TeamPickerDialogProps) {
               <GameRow
                 key={game.id}
                 game={game}
+                line={lines.get(game.id)}
                 now={now}
                 teams={teams}
                 away={byTeam.get(game.awayTeam)}
@@ -129,6 +132,7 @@ export function TeamPickerDialog(props: TeamPickerDialogProps) {
 
 function GameRow({
   game,
+  line,
   now,
   teams,
   away,
@@ -137,6 +141,7 @@ function GameRow({
   onSelect,
 }: {
   game: Game;
+  line: string | null | undefined;
   now: Date;
   teams: ReadonlyMap<string, Team>;
   away: TeamOption | undefined;
@@ -153,6 +158,7 @@ function GameRow({
         <Typography variant="caption" color="text.secondary">
           {formatKickoff(game.kickoff)}
           {!locked && ` · ${formatCountdown(game.kickoff, now)}`}
+          {line != null && ` · ${line}`}
         </Typography>
       </Stack>
       <Stack direction="row" spacing={1}>

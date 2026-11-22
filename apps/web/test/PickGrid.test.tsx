@@ -41,6 +41,8 @@ const board: Board = {
       status: 'final',
       winner: 'KC',
       locked: true,
+      spread: 2.5,
+      overUnder: 46,
     },
     {
       id: 2,
@@ -51,6 +53,8 @@ const board: Board = {
       status: 'scheduled',
       winner: null,
       locked: false,
+      spread: 6.5,
+      overUnder: 43.5,
     },
     {
       id: 3,
@@ -61,6 +65,8 @@ const board: Board = {
       status: 'scheduled',
       winner: null,
       locked: false,
+      spread: null,
+      overUnder: null,
     },
   ],
   picks: [
@@ -156,6 +162,18 @@ describe('PickGrid', () => {
 
     expect(screen.getByRole('button', { name: /Denver Broncos/u })).toBeDisabled();
     expect(screen.getByText(/DEN kicked off/u)).toBeInTheDocument();
+  });
+
+  it('shows the betting line beside the kickoff, and nothing when there is none', async () => {
+    const { user } = renderGrid();
+
+    await user.click(screen.getByRole('button', { name: 'Place slot' }));
+
+    // Away favourite: the spread is the home handicap, so BUF (away) is named.
+    expect(screen.getByText(/BUF -6\.5 · O\/U 43\.5/u)).toBeInTheDocument();
+    // The played DEN–KC game keeps its captured line; SEA–SF has none, so only two.
+    expect(screen.getByText(/KC -2\.5 · O\/U 46/u)).toBeInTheDocument();
+    expect(screen.getAllByText(/O\/U/u)).toHaveLength(2);
   });
 
   it('reports a legal choice to its caller, once, with the slot it was made in', async () => {

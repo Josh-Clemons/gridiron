@@ -7,6 +7,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -103,6 +104,14 @@ export const games = pgTable(
      * counts as a loss for both sides (rule 7), so the two cases score identically.
      */
     winnerTeamId: bigint('winner_team_id', { mode: 'number' }).references(() => teams.id),
+    /**
+     * Betting line (DraftKings via ESPN), captured while the game is still upcoming.
+     * ESPN strips odds once a game kicks off, so these hold the last values sync saw;
+     * null means no line was ever captured. `spread` is the home team's handicap
+     * (negative = home favourite). Halves are exact in float4.
+     */
+    spread: real(),
+    overUnder: real('over_under'),
     /** ESPN event id, so re-syncing updates rather than duplicates. */
     externalId: text('external_id'),
     createdAt: createdAt(),

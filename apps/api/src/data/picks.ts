@@ -7,6 +7,16 @@ import type { TeamCatalog } from './teams';
 /** A database handle that may be the pool or an open transaction. */
 export type DbOrTx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
 
+/**
+ * A schedule row plus the betting line, which is display data — not a game rule —
+ * so it extends the engine's `Game` here rather than widening `@gridiron/rules`.
+ */
+export interface ScheduleGame extends Game {
+  /** Home team's handicap, negative = home favourite. Null when never captured. */
+  readonly spread: number | null;
+  readonly overUnder: number | null;
+}
+
 /** A stored pick, with the team already translated to its canonical code. */
 export interface PickRow extends Pick {
   readonly memberId: number;
@@ -21,7 +31,11 @@ export interface PickRow extends Pick {
  * `teams` — the schedule is ~270 rows and the catalog is 32, so the translation is
  * free and the query stays a single-table scan on `games(season_id, week)`.
  */
-export async function loadGames(deps: Deps, seasonId: number, week?: number): Promise<Game[]> {
+export async function loadGames(
+  deps: Deps,
+  seasonId: number,
+  week?: number,
+): Promise<ScheduleGame[]> {
   const catalog = await deps.teams();
   const rows = await deps.db
     .select({
@@ -32,6 +46,8 @@ export async function loadGames(deps: Deps, seasonId: number, week?: number): Pr
       kickoff: games.kickoff,
       status: games.status,
       winnerTeamId: games.winnerTeamId,
+      spread: games.spread,
+      overUnder: games.overUnder,
     })
     .from(games)
     .where(
@@ -49,6 +65,8 @@ export async function loadGames(deps: Deps, seasonId: number, week?: number): Pr
     kickoff: row.kickoff,
     status: row.status,
     winner: row.winnerTeamId === null ? null : catalog.codeFor(row.winnerTeamId),
+    spread: row.spread,
+    overUnder: row.overUnder,
   }));
 }
 

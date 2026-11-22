@@ -49,6 +49,8 @@ function game(overrides: Partial<EspnGame> & Pick<EspnGame, 'externalId'>): Espn
     kickoff: KICKOFF,
     status: 'scheduled',
     winner: null,
+    spread: null,
+    overUnder: null,
     ...overrides,
   };
 }
@@ -126,6 +128,44 @@ describe('schedule sync', () => {
     // A postponement must not silently void the picks made on that game.
     expect(result.orphaned).toBe(1);
     expect(await storedGames(2026, 1)).toHaveLength(2);
+  });
+});
+
+describe('betting lines', () => {
+  it('captures the spread and total while the game is upcoming', async () => {
+    const client = stubClient({
+      1: [game({ externalId: 'e1', spread: -3.5, overUnder: 44.5 })],
+    });
+    await syncWeeks(harness.deps, client, 2026, [1]);
+
+    const [row] = await storedGames(2026, 1);
+    expect(row).toMatchObject({ spread: -3.5, overUnder: 44.5 });
+  });
+
+  it('refreshes a line that has moved', async () => {
+    const open = stubClient({ 1: [game({ externalId: 'e1', spread: -3, overUnder: 44 })] });
+    await syncWeeks(harness.deps, open, 2026, [1]);
+
+    const moved = stubClient({ 1: [game({ externalId: 'e1', spread: -3.5, overUnder: 44.5 })] });
+    const result = await syncWeeks(harness.deps, moved, 2026, [1]);
+
+    expect(result.updated).toBe(1);
+    const [row] = await storedGames(2026, 1);
+    expect(row).toMatchObject({ spread: -3.5, overUnder: 44.5 });
+  });
+
+  it('keeps the last captured line when ESPN drops odds at kickoff', async () => {
+    const open = stubClient({ 1: [game({ externalId: 'e1', spread: -3.5, overUnder: 44.5 })] });
+    await syncWeeks(harness.deps, open, 2026, [1]);
+
+    // Played games carry no odds — null means "no longer offered", not "no line".
+    const final = stubClient({
+      1: [game({ externalId: 'e1', status: 'final', winner: 'KC' })],
+    });
+    await syncWeeks(harness.deps, final, 2026, [1]);
+
+    const [row] = await storedGames(2026, 1);
+    expect(row).toMatchObject({ status: 'final', spread: -3.5, overUnder: 44.5 });
   });
 });
 

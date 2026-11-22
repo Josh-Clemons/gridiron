@@ -28,6 +28,13 @@ export const gameSchema = z.object({
   winner: teamCodeSchema.nullable(),
   /** Kickoff has passed, so this game's slot can no longer be changed (rule 9). */
   locked: z.boolean(),
+  /**
+   * Betting line, captured by sync while the game was still upcoming (ESPN drops
+   * odds at kickoff). `spread` is the home team's handicap, negative = home
+   * favourite. Null when no line was captured — historical games never have one.
+   */
+  spread: z.number().nullable(),
+  overUnder: z.number().nullable(),
 });
 
 export const pickOutcomeSchema = z.enum(['win', 'loss', 'pending', 'empty']);

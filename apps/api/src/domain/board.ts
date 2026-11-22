@@ -3,7 +3,7 @@ import { type Game, isLocked, scoreWeek, SLOTS } from '@gridiron/rules';
 import type { Membership } from '../data/leagues';
 import { listMembers } from '../data/leagues';
 import { loadPickEmailFingerprint } from '../data/pick-emails';
-import { loadGames, loadLeaguePicks, type PickRow } from '../data/picks';
+import { loadGames, loadLeaguePicks, type PickRow, type ScheduleGame } from '../data/picks';
 import { currentWeek, type SeasonRow } from '../data/seasons';
 import type { Deps } from '../deps';
 import { picksFingerprint } from './email-picks';
@@ -75,7 +75,7 @@ export async function buildBoard(
   };
 }
 
-export function toWireGame(game: Game, now: Date): WireGame {
+export function toWireGame(game: ScheduleGame, now: Date): WireGame {
   return {
     id: Number(game.id),
     week: game.week,
@@ -85,6 +85,8 @@ export function toWireGame(game: Game, now: Date): WireGame {
     status: game.status,
     winner: game.winner,
     locked: isLocked(game, now),
+    spread: game.spread,
+    overUnder: game.overUnder,
   };
 }
 

@@ -1,3 +1,5 @@
+import type { Game } from '@gridiron/contracts';
+
 /**
  * Times are always shown in the player's own zone. The pool spans four of them and a
  * kickoff is only useful as "when do I have to decide by".
@@ -37,3 +39,22 @@ export function formatCountdown(kickoff: Date, now: Date): string {
 
 /** `AWAY @ HOME`, the way a schedule is read aloud. */
 export const matchup = (away: string, home: string): string => `${away} @ ${home}`;
+
+/**
+ * The betting line as one short string — `BUF -16.5 · O/U 44.5` — or null when no
+ * line was captured. The favourite is named with a negative number, the way lines
+ * are read aloud; a zero spread is a pick'em (`PK`).
+ */
+export function formatLine(game: Game): string | null {
+  const parts: string[] = [];
+  if (game.spread !== null) {
+    if (game.spread === 0) {
+      parts.push('PK');
+    } else {
+      const favourite = game.spread < 0 ? game.homeTeam : game.awayTeam;
+      parts.push(`${favourite} -${String(Math.abs(game.spread))}`);
+    }
+  }
+  if (game.overUnder !== null) parts.push(`O/U ${String(game.overUnder)}`);
+  return parts.length === 0 ? null : parts.join(' · ');
+}

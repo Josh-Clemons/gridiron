@@ -33,7 +33,22 @@ const eventSchema = z.object({
       completed: z.boolean(),
     }),
   }),
-  competitions: z.array(z.object({ competitors: z.array(competitorSchema).length(2) })).min(1),
+  competitions: z
+    .array(
+      z.object({
+        competitors: z.array(competitorSchema).length(2),
+        /**
+         * Only present before kickoff — ESPN strips odds from played games, and
+         * historical seasons have none at all. First entry is the primary provider
+         * (DraftKings). Every field optional: a shape change here must not break a
+         * result sync, because odds are decoration, not a rule.
+         */
+        odds: z
+          .array(z.object({ spread: z.number().nullish(), overUnder: z.number().nullish() }))
+          .optional(),
+      }),
+    )
+    .min(1),
 });
 
 const scoreboardSchema = z.object({
@@ -54,6 +69,9 @@ export interface EspnGame {
   readonly status: 'scheduled' | 'final';
   /** The winning team, or `null` for a tie or an unfinished game. */
   readonly winner: string | null;
+  /** Home team's handicap, negative = home favourite. Null when ESPN carries no line. */
+  readonly spread: number | null;
+  readonly overUnder: number | null;
 }
 
 /** Anything wrong with a sync — network, shape, or contents. Never swallowed. */
@@ -136,6 +154,8 @@ function toGame(event: z.infer<typeof eventSchema>, context: FetchContext): Espn
     // A tie is `final` with no winner — rule 7 scores it as a loss for both sides,
     // which is exactly how the engine treats a null winner.
     winner: completed ? (winners[0]?.team.abbreviation ?? null) : null,
+    spread: competition.odds?.[0]?.spread ?? null,
+    overUnder: competition.odds?.[0]?.overUnder ?? null,
   };
 }
 
