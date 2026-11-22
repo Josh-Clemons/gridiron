@@ -20,6 +20,11 @@ export function picksFingerprint(
   return SLOTS.map((slot) => `${slot}:${bySlot.get(slot) ?? '-'}`).join('|');
 }
 
+/** Possessive form of a display name: "Josh's", but "Clemons'" for names ending in s. */
+export function possessive(name: string): string {
+  return name.toLowerCase().endsWith('s') ? `${name}'` : `${name}'s`;
+}
+
 /**
  * Email the caller's picks for a week to the league's commissioner, copying the
  * caller so they have a receipt that it actually went out.
@@ -66,7 +71,7 @@ export async function emailPicksToCommissioner(
   const lines = SLOTS.map((slot) => `${SLOT_POINTS[slot]}: ${bySlot.get(slot)?.teamId ?? '-'}`);
 
   const text = [
-    `${membership.displayName}'s Week ${String(week)} Picks:`,
+    `${possessive(membership.displayName)} Week ${String(week)} Picks:`,
     '',
     ...lines,
     '',
@@ -78,7 +83,7 @@ export async function emailPicksToCommissioner(
   await deps.mailer.send({
     to: commissionerEmail,
     cc: senderEmail,
-    subject: `Gridiron: ${membership.displayName}'s week ${String(week)} picks`,
+    subject: `Gridiron: ${possessive(membership.displayName)} week ${String(week)} picks`,
     text,
   });
 

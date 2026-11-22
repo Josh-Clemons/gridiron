@@ -1,5 +1,6 @@
 import { games } from '@gridiron/schema';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { possessive } from '../src/domain/email-picks';
 import { ApiClient, createHarness, insertGames, type Harness, signUp } from './helpers';
 
 let harness: Harness;
@@ -70,6 +71,26 @@ describe('emailing picks to the commissioner', () => {
     expect(message?.text).toContain('3: BUF');
     expect(message?.text).toContain('1: SF');
     expect(message?.text).toContain('guest@example.com');
+  });
+
+  it("uses a bare apostrophe for names ending in s — Clemons', not Clemons's", async () => {
+    const { owner, leagueId } = await leagueWithOwnerAndGuest();
+    await setCommissionerEmail(owner, leagueId);
+    const created = await owner.get<{ inviteCode: string }>(`/leagues/${String(leagueId)}`);
+    const clemons = await signUp(harness.app, 'clemons@example.com', 'Josh Clemons');
+    await clemons.post('/leagues/join', { inviteCode: created.body.inviteCode });
+
+    await clemons.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' });
+    await clemons.put(`/leagues/${String(leagueId)}/picks/1/place`, { teamId: 'BUF' });
+    await clemons.put(`/leagues/${String(leagueId)}/picks/1/show`, { teamId: 'SF' });
+    expect((await clemons.post(`/leagues/${String(leagueId)}/email-picks`)).status).toBe(204);
+
+    const message = harness.mailer.lastTo('mark@example.com');
+    expect(message?.subject).toContain("Josh Clemons' week 1 picks");
+    expect(message?.subject).not.toContain("Clemons's");
+    expect(message?.text).toContain("Josh Clemons' Week 1 Picks:");
+    // The regular name path is unchanged.
+    expect(possessive('Player')).toBe("Player's");
   });
 
   it('rejects until all three picks are made', async () => {
