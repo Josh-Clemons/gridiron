@@ -47,13 +47,13 @@ function renderTable(props: { rows: Row[]; compact?: boolean }) {
 }
 
 describe('StandingsTable picks matrix', () => {
-  it('shows every player’s picks at once as Win/Place/Show columns', () => {
+  it('shows every player’s picks at once as 5/3/1 columns', () => {
     renderTable({ rows });
 
-    // Slot headers label the columns in words.
-    expect(screen.getByText('Win')).toBeInTheDocument();
-    expect(screen.getByText('Place')).toBeInTheDocument();
-    expect(screen.getByText('Show')).toBeInTheDocument();
+    // Slot headers label the columns by point value.
+    expect(screen.getByRole('columnheader', { name: '5' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '3' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '1' })).toBeInTheDocument();
 
     // Both players took KC at Win — visible simultaneously, no expanding needed.
     expect(screen.getAllByText('KC')).toHaveLength(2);
@@ -83,9 +83,9 @@ describe('StandingsTable picks matrix', () => {
     const integersOnly: Row[] = rows.map(({ picks: _picks, ...rest }) => rest);
     renderTable({ rows: integersOnly, compact: true });
 
-    expect(screen.queryByText('Win')).not.toBeInTheDocument();
-    expect(screen.queryByText('Place')).not.toBeInTheDocument();
-    expect(screen.queryByText('Show')).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: '5' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: '3' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: '1' })).not.toBeInTheDocument();
     expect(screen.getByText('Mark')).toBeInTheDocument();
     expect(screen.getByText('Josh')).toBeInTheDocument();
   });

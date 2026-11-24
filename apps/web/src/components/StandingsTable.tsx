@@ -8,7 +8,7 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { darken, type Theme } from '@mui/material/styles';
 import type { LeaguePick, StandingRow } from '@gridiron/contracts';
-import { SLOTS, SLOT_LABELS } from '@gridiron/rules';
+import { SLOTS, SLOT_POINTS } from '@gridiron/rules';
 import { useMemo } from 'react';
 import { PickCell } from './PickCells';
 import { PlayerCell } from './PlayerCell';
@@ -44,8 +44,8 @@ const pinnedBg = (theme: Theme, isSelf: boolean) =>
 /**
  * The league table.
  *
- * When rows carry locked picks, the three slots become columns — Win / Place / Show
- * — so a week reads as a matrix: scan down a column to see who took a team, across a
+ * When rows carry locked picks, the three slots become columns — 5 / 3 / 1, the
+ * slots' point values — so a week reads as a matrix: scan down a column to see who took a team, across a
  * row to see one player's week. Every pick shown is locked (its game has kicked off),
  * so nothing here can be copied before it starts. The rank and player columns pin to
  * the left so the matrix stays readable while it scrolls sideways on a phone.
@@ -107,7 +107,7 @@ export function StandingsTable({ rows, week, compact = false }: StandingsTablePr
                   sx={{ color: `slot.${slot}.main`, px: { xs: 0.25, sm: 0.5 } }}
                 >
                   <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                    {SLOT_LABELS[slot]}
+                    {SLOT_POINTS[slot]}
                   </Typography>
                 </TableCell>
               ))}
