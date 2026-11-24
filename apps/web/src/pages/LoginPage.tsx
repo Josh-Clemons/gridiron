@@ -2,11 +2,12 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { login, sessionQuery } from '../api/queries';
+import { login, logout, sessionQuery } from '../api/queries';
 import { AuthLayout, fieldErrors } from '../components/AuthLayout';
+import { SignedInCard } from '../components/SignedInCard';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -14,6 +15,16 @@ export function LoginPage() {
   const search = useSearch({ from: '/login' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const { data: user } = useSuspenseQuery(sessionQuery());
+
+  const signOut = useMutation({
+    mutationFn: logout,
+    // Same as AppShell: nothing cached survives the session that just ended.
+    // Clearing refetches the session query, which now answers null, so the form returns.
+    onSettled: () => {
+      queryClient.clear();
+    },
+  });
 
   const signIn = useMutation({
     mutationFn: () => login({ email, password }),
@@ -26,6 +37,23 @@ export function LoginPage() {
   });
 
   const fields = fieldErrors(signIn.error);
+
+  if (user !== null) {
+    return (
+      <SignedInCard
+        displayName={user.displayName}
+        email={user.email}
+        signingOut={signOut.isPending}
+        error={signOut.error}
+        onContinue={() => {
+          void navigate({ to: search.redirect ?? '/leagues' });
+        }}
+        onSignOut={() => {
+          signOut.mutate();
+        }}
+      />
+    );
+  }
 
   return (
     <AuthLayout

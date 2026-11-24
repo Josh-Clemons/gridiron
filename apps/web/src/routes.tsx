@@ -106,6 +106,9 @@ const loginRoute = createRoute({
     const target = text(search.redirect);
     return target === undefined ? {} : { redirect: target };
   },
+  // Resolve the session before rendering so the page can show a sign-out card
+  // instead of the form when someone is already signed in.
+  loader: ({ context }) => context.queryClient.ensureQueryData(sessionQuery()),
   component: LoginPage,
 });
 
