@@ -1,22 +1,17 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
-import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
-import type { Slot } from '@gridiron/contracts';
-import { SLOTS, SLOT_LABELS, SLOT_POINTS } from '@gridiron/rules';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { seasonsQuery, teamsQuery, usageQuery } from '../api/queries';
 import { errorMessage } from '../components/AuthLayout';
 import { SeasonNav } from '../components/SeasonNav';
+import type { UsageView } from '../components/UsageTable';
+import { UsageTable } from '../components/UsageTable';
 
 /**
  * What you have left.
@@ -27,9 +22,9 @@ import { SeasonNav } from '../components/SeasonNav';
  * sheet about once a season. This one is derived from the stored picks, so it cannot
  * drift.
  *
- * All 32 teams as rows, the three slots as columns: a colored week number means
- * spent, a quiet dash means available. Scanning a row answers "where can I still
- * use KC?" in one glance; four columns fit a phone without sideways scrolling.
+ * Two ways round the same data, switched by a toggle that lives in the URL
+ * (`?view=week`) so refresh, back and shared links keep it: by team ("where can I
+ * still use KC?") or by week ("what did I play in week 7?").
  */
 export function UsagePage() {
   const { leagueId } = useParams({ from: '/_authed/leagues/$leagueId' });
@@ -38,6 +33,8 @@ export function UsagePage() {
   const usage = useQuery(usageQuery(Number(leagueId), search.season));
   const teams = useQuery(teamsQuery());
   const seasons = useQuery(seasonsQuery(Number(leagueId)));
+
+  const view: UsageView = search.view === 'week' ? 'week' : 'team';
 
   if (usage.isPending || teams.isPending) {
     return (
@@ -53,16 +50,6 @@ export function UsagePage() {
 
   if (teams.isError) {
     return <Alert severity="error">{errorMessage(teams.error)}</Alert>;
-  }
-
-  // code → slot → week spent. Absent means still available in that slot.
-  const spent = new Map<string, Partial<Record<Slot, number>>>();
-  for (const entry of usage.data.slots) {
-    for (const use of entry.used) {
-      const row = spent.get(use.teamId) ?? {};
-      row[entry.slot] = use.week;
-      spent.set(use.teamId, row);
-    }
   }
 
   return (
@@ -86,81 +73,35 @@ export function UsagePage() {
             void navigate({
               to: '/leagues/$leagueId/usage',
               params: { leagueId },
-              search: { season: year },
+              search: { season: year, ...(search.view === 'week' ? { view: 'week' } : {}) },
             });
           }}
         />
       </Stack>
 
-      <Paper variant="outlined">
-        <TableContainer>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Team</TableCell>
-                {SLOTS.map((slot) => (
-                  <TableCell key={slot} align="center" sx={{ color: `slot.${slot}.main` }}>
-                    <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                      {SLOT_LABELS[slot]}
-                      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                        {' '}
-                        ({SLOT_POINTS[slot]})
-                      </Box>
-                    </Typography>
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {teams.data.map((team) => (
-                <TableRow key={team.code}>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                    <Box component="span" sx={{ fontWeight: 700 }}>
-                      {team.code}
-                    </Box>
-                    <Box
-                      component="span"
-                      sx={{ display: { xs: 'none', sm: 'inline' }, ml: 1 }}
-                      color="text.secondary"
-                    >
-                      {team.shortName}
-                    </Box>
-                  </TableCell>
-                  {SLOTS.map((slot) => {
-                    const week = spent.get(team.code)?.[slot];
-                    return (
-                      <TableCell key={slot} align="center">
-                        {week === undefined ? (
-                          <Typography variant="body2" color="text.disabled">
-                            —
-                          </Typography>
-                        ) : (
-                          <Box
-                            component="span"
-                            sx={{
-                              display: 'inline-block',
-                              minWidth: 28,
-                              py: 0.25,
-                              borderRadius: 1,
-                              bgcolor: `slot.${slot}.main`,
-                              color: `slot.${slot}.contrastText`,
-                              fontWeight: 700,
-                              fontSize: '0.8125rem',
-                              lineHeight: 1.4,
-                            }}
-                          >
-                            {week}
-                          </Box>
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Paper>
+      <ToggleButtonGroup
+        exclusive
+        size="small"
+        value={view}
+        onChange={(_event, next: UsageView | null) => {
+          // Deselecting the active button yields null; the view always has a value.
+          if (next === null) return;
+          void navigate({
+            to: '/leagues/$leagueId/usage',
+            params: { leagueId },
+            search: {
+              ...(search.season === undefined ? {} : { season: search.season }),
+              ...(next === 'week' ? { view: 'week' } : {}),
+            },
+          });
+        }}
+        aria-label="Usage view"
+      >
+        <ToggleButton value="team">By team</ToggleButton>
+        <ToggleButton value="week">By week</ToggleButton>
+      </ToggleButtonGroup>
+
+      <UsageTable view={view} teams={teams.data} usage={usage.data} />
     </Stack>
   );
 }

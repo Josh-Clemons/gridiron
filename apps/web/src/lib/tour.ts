@@ -19,7 +19,7 @@ export const memberTourSteps: readonly TourStep[] = [
   {
     anchor: 'tour-tab-usage',
     title: 'Teams left',
-    body: 'See which teams you still have available. A team can be used at most once per slot all season - three times in all - so spend them wisely.',
+    body: 'See which teams you still have available. A team can be used at most once per slot all season - three times in all - so spend them wisely. Toggle "By week" to see it as a week-by-week list of what you played.',
   },
   {
     anchor: 'tour-tab-standings',

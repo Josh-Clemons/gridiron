@@ -60,6 +60,14 @@ export interface WeekSearch {
 
 export type SeasonSearch = Pick<WeekSearch, 'season'>;
 
+/**
+ * The usage page's extra `view` key: `week` inverts the grid to one row per week.
+ * The default (by team) is the absence of the key, so a bare link stays bare.
+ */
+export interface UsageSearch extends SeasonSearch {
+  readonly view?: 'week';
+}
+
 const weekSearch = (search: Record<string, unknown>): WeekSearch => {
   const week = boundedInt(search.week, 1, 25);
   return { ...seasonSearch(search), ...(week === undefined ? {} : { week }) };
@@ -69,6 +77,11 @@ const seasonSearch = (search: Record<string, unknown>): SeasonSearch => {
   const season = boundedInt(search.season, 2007, 2100);
   return season === undefined ? {} : { season };
 };
+
+const usageSearch = (search: Record<string, unknown>): UsageSearch => ({
+  ...seasonSearch(search),
+  ...(search.view === 'week' ? { view: 'week' as const } : {}),
+});
 
 /** Member ids are database row ids; any positive integer is plausible. */
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -180,7 +193,7 @@ const pickRoute = createRoute({
 const usageRoute = createRoute({
   getParentRoute: () => leagueRoute,
   path: '/usage',
-  validateSearch: seasonSearch,
+  validateSearch: usageSearch,
   component: UsagePage,
 });
 
