@@ -1,8 +1,14 @@
-import type { AdminMember, AdminMemberResponse, AdminMembersResponse } from '@gridiron/contracts';
+import type {
+  AdminMember,
+  AdminMemberResponse,
+  AdminMembersResponse,
+  MergeMemberResponse,
+} from '@gridiron/contracts';
 import { isCommissioner } from '../data/leagues';
 import type { Membership } from '../data/leagues';
 import {
   listManagedMembers,
+  mergeManagedMember,
   removeManagedMember,
   renameManagedMember,
   restoreManagedMember,
@@ -86,4 +92,31 @@ export async function transferMemberOwnership(
   if (target.removedAt !== null) throw conflict('a removed member cannot own a league');
   const row = await transferOwnership(deps, actor.leagueId, actor.memberId, target.id);
   return { member: toWireMember(row, actor.memberId) };
+}
+
+/**
+ * Merge an unclaimed placeholder into a claimed member — the commissioner's claim
+ * path. Targeting your own slot is how a commissioner claims their imported history;
+ * targeting another claimed member fixes a player who joined as new before the
+ * spreadsheet caught up with them.
+ */
+export async function mergeMember(
+  deps: Deps,
+  actor: Membership,
+  target: ManagedMemberRow,
+  source: ManagedMemberRow,
+): Promise<MergeMemberResponse> {
+  assertOwner(actor);
+  if (target.id === source.id) throw conflict('a member cannot be merged into themselves');
+  if (target.userId === null) throw conflict('the surviving member must be claimed');
+  if (source.userId !== null) throw conflict('only an unclaimed placeholder can be merged away');
+  if (target.removedAt !== null || source.removedAt !== null) {
+    throw conflict('removed members cannot be merged — restore the slot first');
+  }
+  const result = await mergeManagedMember(deps, actor.leagueId, target.id, source.id, deps.now());
+  return {
+    member: toWireMember(result.member, actor.memberId),
+    movedPicks: result.movedPicks,
+    discardedPicks: result.discardedPicks,
+  };
 }

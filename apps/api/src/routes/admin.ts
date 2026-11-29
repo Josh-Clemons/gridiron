@@ -1,6 +1,7 @@
 import {
   correctPickRequestSchema,
   idSchema,
+  mergeMemberRequestSchema,
   renameMemberRequestSchema,
   pickPathSchema,
   seasonQuerySchema,
@@ -32,6 +33,7 @@ import {
 } from '../domain/workbooks';
 import {
   listMemberManagement,
+  mergeMember,
   removeMember,
   renameMember,
   restoreMember,
@@ -208,6 +210,23 @@ export function adminRoutes(deps: Deps) {
     const membership = requireOwner(await requireMembership(deps, leagueId, c.get('user').id));
     const target = await requireManagedMember(deps, leagueId, memberId);
     return c.json(await transferMemberOwnership(deps, membership, target));
+  });
+
+  /**
+   * Merge an unclaimed placeholder into this claimed member.
+   *
+   * The commissioner's claim path: the path member is the claimed survivor (often
+   * the owner themselves), the body's `sourceMemberId` the imported placeholder
+   * whose history is attached. The survivor takes the spreadsheet's spelling of
+   * the name so future imports keep matching.
+   */
+  app.post('/leagues/:leagueId/admin/members/:memberId/merge', async (c) => {
+    const { leagueId, memberId } = readParams(c, memberParamsSchema);
+    const body = await readJson(c, mergeMemberRequestSchema);
+    const membership = requireOwner(await requireMembership(deps, leagueId, c.get('user').id));
+    const target = await requireManagedMember(deps, leagueId, memberId);
+    const source = await requireManagedMember(deps, leagueId, body.sourceMemberId);
+    return c.json(await mergeMember(deps, membership, target, source));
   });
 
   /**

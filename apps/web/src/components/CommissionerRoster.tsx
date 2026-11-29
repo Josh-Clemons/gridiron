@@ -1,5 +1,6 @@
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditIcon from '@mui/icons-material/Edit';
+import MergeTypeIcon from '@mui/icons-material/MergeType';
 import RestoreIcon from '@mui/icons-material/Restore';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import Box from '@mui/material/Box';
@@ -11,6 +12,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Divider from '@mui/material/Divider';
+import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -24,6 +26,7 @@ export function CommissionerRoster({
   onRemove,
   onRestore,
   onTransfer,
+  onMerge,
   busy,
 }: {
   readonly members: readonly AdminMember[];
@@ -31,6 +34,7 @@ export function CommissionerRoster({
   readonly onRemove: (member: AdminMember) => void;
   readonly onRestore: (member: AdminMember) => void;
   readonly onTransfer: (member: AdminMember) => void;
+  readonly onMerge: (member: AdminMember) => void;
   readonly busy: boolean;
 }) {
   return (
@@ -77,6 +81,18 @@ export function CommissionerRoster({
                 !member.isSelf &&
                 member.role !== 'owner' && (
                   <>
+                    {!member.claimed && (
+                      <Button
+                        size="small"
+                        startIcon={<MergeTypeIcon />}
+                        onClick={() => {
+                          onMerge(member);
+                        }}
+                        disabled={busy}
+                      >
+                        Claim
+                      </Button>
+                    )}
                     {member.claimed && (
                       <Button
                         size="small"
@@ -203,6 +219,81 @@ export function MemberActionDialog({
           {transfer ? 'Transfer' : 'Remove'}
         </Button>
       </DialogActions>
+    </Dialog>
+  );
+}
+
+/**
+ * Claim an imported placeholder's history for a claimed member.
+ *
+ * The default target is the commissioner themselves — the common case is a
+ * commissioner who created the league before importing their own spreadsheet
+ * history. Picking another claimed member fixes a player who joined as new.
+ */
+export function MergeMemberDialog({
+  source,
+  claimedMembers,
+  value,
+  busy,
+  onChange,
+  onClose,
+  onSubmit,
+}: {
+  readonly source: AdminMember | null;
+  readonly claimedMembers: readonly AdminMember[];
+  readonly value: string;
+  readonly busy: boolean;
+  readonly onChange: (value: string) => void;
+  readonly onClose: () => void;
+  readonly onSubmit: () => void;
+}) {
+  const target = claimedMembers.find((member) => String(member.id) === value);
+  return (
+    <Dialog open={source !== null} onClose={onClose} fullWidth maxWidth="xs">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
+      >
+        <DialogTitle>Claim imported history</DialogTitle>
+        <DialogContent>
+          <Typography mb={2}>
+            Attach {source?.displayName ?? 'this placeholder'}&apos;s picks and history to a claimed
+            member. The roster slot takes the name <strong>{source?.displayName ?? ''}</strong> so
+            future spreadsheet imports keep matching it. Where both already hold a pick for the same
+            week and slot, the claimed member&apos;s pick wins.
+          </Typography>
+          <TextField
+            select
+            label="Attach history to"
+            value={value}
+            onChange={(event) => {
+              onChange(event.target.value);
+            }}
+            fullWidth
+            sx={{ mt: 1 }}
+          >
+            {claimedMembers.map((member) => (
+              <MenuItem key={member.id} value={String(member.id)}>
+                {member.displayName}
+                {member.isSelf ? ' (you)' : ''}
+              </MenuItem>
+            ))}
+          </TextField>
+          {target !== undefined && target.displayName !== source?.displayName && (
+            <Typography variant="body2" color="text.secondary" mt={1}>
+              {target.displayName} will appear as {source?.displayName} in this league.
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="contained" loading={busy} disabled={value === ''}>
+            Claim history
+          </Button>
+        </DialogActions>
+      </form>
     </Dialog>
   );
 }

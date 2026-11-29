@@ -101,6 +101,28 @@ export const adminMemberResponseSchema = z.object({
   member: adminMemberSchema,
 });
 
+/**
+ * Merge an unclaimed placeholder into a claimed member.
+ *
+ * This is the commissioner's claim path: a player who created the league (or joined
+ * as new) before their spreadsheet history was imported ends up with two roster
+ * slots. Merging hands the placeholder's picks to the claimed slot and takes the
+ * spreadsheet spelling of the name, so future imports keep matching by name.
+ */
+export const mergeMemberRequestSchema = z.object({
+  /** The unclaimed placeholder whose history is being attached. */
+  sourceMemberId: idSchema,
+});
+
+/** The result of a merge: the surviving claimed member, plus what happened to the picks. */
+export const mergeMemberResponseSchema = z.object({
+  member: adminMemberSchema,
+  /** Live picks handed over to the surviving member. */
+  movedPicks: z.number().int().min(0),
+  /** Incoming picks soft-deleted because the survivor already held that slot or team. */
+  discardedPicks: z.number().int().min(0),
+});
+
 /** Rename the league — the "settings" surface for now, grown as needed. */
 export const updateLeagueSettingsRequestSchema = z.object({
   name: leagueNameSchema,
@@ -131,6 +153,8 @@ export type AdminMember = z.infer<typeof adminMemberSchema>;
 export type AdminMembersResponse = z.infer<typeof adminMembersResponseSchema>;
 export type RenameMemberRequest = z.infer<typeof renameMemberRequestSchema>;
 export type AdminMemberResponse = z.infer<typeof adminMemberResponseSchema>;
+export type MergeMemberRequest = z.infer<typeof mergeMemberRequestSchema>;
+export type MergeMemberResponse = z.infer<typeof mergeMemberResponseSchema>;
 export type UpdateLeagueSettingsRequest = z.infer<typeof updateLeagueSettingsRequestSchema>;
 export type RegenerateInviteResponse = z.infer<typeof regenerateInviteResponseSchema>;
 export type SetCommissionerEmailRequest = z.infer<typeof setCommissionerEmailRequestSchema>;

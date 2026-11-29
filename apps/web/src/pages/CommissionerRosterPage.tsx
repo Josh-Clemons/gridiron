@@ -6,18 +6,25 @@ import type { AdminMember } from '@gridiron/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { removeMember, renameMember, restoreMember, transferOwnership } from '../api/mutations';
+import {
+  mergeMember,
+  removeMember,
+  renameMember,
+  restoreMember,
+  transferOwnership,
+} from '../api/mutations';
 import { adminMembersQuery, leagueQuery } from '../api/queries';
 import { errorMessage } from '../components/AuthLayout';
 import {
   CommissionerRoster,
   MemberActionDialog,
+  MergeMemberDialog,
   RenameMemberDialog,
   type MemberAction,
 } from '../components/CommissionerRoster';
 import { useToast } from '../components/Toast';
 
-/** Roster management on its own page: rename, remove/restore, transfer commissionership. */
+/** Roster management on its own page: rename, remove/restore, claim history, transfer. */
 export function CommissionerRosterPage() {
   const { leagueId } = useParams({ from: '/_authed/leagues/$leagueId' });
   const id = Number(leagueId);
@@ -27,6 +34,8 @@ export function CommissionerRosterPage() {
   const [renameTarget, setRenameTarget] = useState<AdminMember | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [action, setAction] = useState<{ kind: MemberAction; member: AdminMember } | null>(null);
+  const [mergeSource, setMergeSource] = useState<AdminMember | null>(null);
+  const [mergeInto, setMergeInto] = useState('');
 
   const refreshMembers = async (): Promise<void> => {
     await Promise.all([
@@ -89,6 +98,30 @@ export function CommissionerRosterPage() {
     onError: reportError,
   });
 
+  const merge = useMutation({
+    mutationFn: () => {
+      if (mergeSource === null) throw new Error('no member selected');
+      return mergeMember(id, Number(mergeInto), mergeSource.id);
+    },
+    onSuccess: async (result) => {
+      setMergeSource(null);
+      // Picks moved between slots, so every derived view is stale too.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['board', id] }),
+        queryClient.invalidateQueries({ queryKey: ['standings', id] }),
+        queryClient.invalidateQueries({ queryKey: ['history', id] }),
+        queryClient.invalidateQueries({ queryKey: ['usage', id] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-member-picks', id] }),
+      ]);
+      const discarded =
+        result.discardedPicks > 0
+          ? `; ${String(result.discardedPicks)} conflicting pick${result.discardedPicks === 1 ? '' : 's'} kept the claimed member's choice`
+          : '';
+      await reportSuccess(`History claimed — ${String(result.movedPicks)} picks moved${discarded}`);
+    },
+    onError: reportError,
+  });
+
   if (members.isPending) {
     return (
       <Box display="flex" justifyContent="center" py={6}>
@@ -118,7 +151,12 @@ export function CommissionerRosterPage() {
         onTransfer={(member) => {
           setAction({ kind: 'transfer', member });
         }}
-        busy={remove.isPending || restore.isPending || transfer.isPending}
+        onMerge={(member) => {
+          const self = members.data.find((candidate) => candidate.isSelf);
+          setMergeInto(self === undefined ? '' : String(self.id));
+          setMergeSource(member);
+        }}
+        busy={remove.isPending || restore.isPending || transfer.isPending || merge.isPending}
       />
 
       <RenameMemberDialog
@@ -143,6 +181,22 @@ export function CommissionerRosterPage() {
         onConfirm={() => {
           if (action?.kind === 'remove') remove.mutate();
           else if (action?.kind === 'transfer') transfer.mutate();
+        }}
+      />
+
+      <MergeMemberDialog
+        source={mergeSource}
+        claimedMembers={members.data.filter(
+          (member) => member.claimed && member.removedAt === null,
+        )}
+        value={mergeInto}
+        busy={merge.isPending}
+        onChange={setMergeInto}
+        onClose={() => {
+          setMergeSource(null);
+        }}
+        onSubmit={() => {
+          merge.mutate();
         }}
       />
     </Stack>

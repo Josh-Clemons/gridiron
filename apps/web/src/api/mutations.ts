@@ -6,6 +6,8 @@ import {
   deletePickResponseSchema,
   type League,
   leagueSchema,
+  type MergeMemberResponse,
+  mergeMemberResponseSchema,
   type PutPickResponse,
   putPickResponseSchema,
   regenerateInviteResponseSchema,
@@ -95,6 +97,17 @@ export const transferOwnership = (
   request(`${adminMemberPath(leagueId, memberId)}/transfer-ownership`, {
     method: 'POST',
     schema: adminMemberResponseSchema,
+  });
+
+export const mergeMember = (
+  leagueId: number,
+  memberId: number,
+  sourceMemberId: number,
+): Promise<MergeMemberResponse> =>
+  request(`${adminMemberPath(leagueId, memberId)}/merge`, {
+    method: 'POST',
+    body: { sourceMemberId },
+    schema: mergeMemberResponseSchema,
   });
 
 export const correctMemberPick = (

@@ -95,6 +95,7 @@ PATCH  /leagues/:id/admin/members/:memberId
 DELETE /leagues/:id/admin/members/:memberId
 POST   /leagues/:id/admin/members/:memberId/restore
 POST   /leagues/:id/admin/members/:memberId/transfer-ownership
+POST   /leagues/:id/admin/members/:memberId/merge { "sourceMemberId": N }
 PUT    /leagues/:id/admin/members/:memberId/picks/:week/:slot
 GET    /leagues/:id/admin/corrections
 POST   /leagues/:id/admin/workbooks           upload + validate a workbook (multipart)
@@ -130,6 +131,16 @@ invalid pick is rejected, never saved. Both were real production bugs in the old
 Imported players are `league_members` rows with no `user_id`. Someone joining with the
 invite code can claim one and inherit its picks, which is how the 72-player spreadsheet
 league migrates to the site one person at a time.
+
+A player who already holds a roster slot — the commissioner who created the league,
+or someone who joined as new before the workbook caught up — claims via the merge
+endpoint instead: the owner attaches an unclaimed placeholder's history to any claimed
+member (the roster page's "Claim" button, defaulting to themselves). The claimed slot
+survives and takes the spreadsheet spelling of the name so later imports keep matching
+it; where both slots hold a pick for the same week and slot — or the same team in a
+slot that season — the claimed member's pick wins and the incoming one is soft-deleted,
+mirroring the importer's never-overwrite-a-human rule. The placeholder is marked
+removed, never deleted, so the correction log keeps its references.
 
 Password reset builds and sends a real message through a `Mailer` interface. Production
 sends through Resend's HTTP API — one `fetch`, no SMTP client — and development prints
