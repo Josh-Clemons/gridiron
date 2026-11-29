@@ -4,11 +4,11 @@ import { ConsoleMailer, createMailer, mailerFor } from '../src/mail/mailer';
 import { MemoryMailer } from '../src/mail/memory-mailer';
 import { ResendMailer } from '../src/mail/resend-mailer';
 
-const RESEND = { apiKey: 'key_test', from: 'Gridiron <noreply@mail.gridironpicks.us>' };
+const RESEND = { apiKey: 'key_test', from: 'Grid Iron Picks <noreply@mail.gridironpicks.us>' };
 
 const MESSAGE = {
   to: 'player@example.com',
-  subject: 'Reset your Gridiron password',
+  subject: 'Reset your Grid Iron Picks password',
   text: 'https://gridironpicks.us/reset-password?token=abc',
 };
 

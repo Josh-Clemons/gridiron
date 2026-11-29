@@ -250,7 +250,7 @@ export function authRoutes(deps: Deps) {
         try {
           await deps.mailer.send({
             to: user.email,
-            subject: 'Reset your Gridiron password',
+            subject: 'Reset your Grid Iron Picks password',
             text: `Open this link to choose a new password. It expires in ${String(minutes)} minutes.\n\n${link}\n\nIf you didn't ask for this, ignore it — nothing has changed.`,
           });
         } catch (error) {

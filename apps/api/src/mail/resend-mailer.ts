@@ -2,7 +2,7 @@ import type { Mailer, Message } from './mailer';
 
 export interface ResendConfig {
   readonly apiKey: string;
-  /** RFC 5322 sender, e.g. `Gridiron <noreply@mail.gridironpicks.us>`. */
+  /** RFC 5322 sender, e.g. `Grid Iron Picks <noreply@mail.gridironpicks.us>`. */
   readonly from: string;
 }
 

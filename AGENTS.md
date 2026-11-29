@@ -8,13 +8,13 @@
 
 ## Identity
 
-| Field         | Value                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Project       | `gridiron`                                                                                                                                              |
-| Agent account | `@gridiron-agent:jdclemons.dev`                                                                                                                         |
-| Agent room    | `#gridiron:jdclemons.dev` (in Development space)                                                                                                        |
-| Role          | Builds and maintains the Gridiron NFL pick'em app — rules engine, Hono API, React web app, ESPN sync, spreadsheet importer, and self-hosted deployment. |
-| Created       | 2026-08-12                                                                                                                                              |
+| Field         | Value                                                                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project       | `gridiron`                                                                                                                                                     |
+| Agent account | `@gridiron-agent:jdclemons.dev`                                                                                                                                |
+| Agent room    | `#gridiron:jdclemons.dev` (in Development space)                                                                                                               |
+| Role          | Builds and maintains the Grid Iron Picks NFL pick'em app — rules engine, Hono API, React web app, ESPN sync, spreadsheet importer, and self-hosted deployment. |
+| Created       | 2026-08-12                                                                                                                                                     |
 
 ---
 
@@ -22,7 +22,7 @@
 
 ### What this project does
 
-Gridiron is an NFL pick'em app for a pool running since 2007. Each week players
+Grid Iron Picks is an NFL pick'em app for a pool running since 2007. Each week players
 pick three teams straight up — Win (5 pt), Place (3 pt), Show (1 pt) — and a
 Trifecta earns two bonus points. This is the successor to the retired
 `gridiron-react` / `gridiron_java` pair. Live at https://gridironpicks.us.

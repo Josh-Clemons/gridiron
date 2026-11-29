@@ -24,7 +24,7 @@ STATUS=$(curl -sf -L -o "$BODY" -w "%{http_code}" \
 # The SPA shell, not a Caddy error page or somebody else's vhost. The title is
 # in index.html and survives the build; the script tag proves vite actually
 # emitted a bundle rather than the directory holding a stale index.html alone.
-grep -qi "<title>Gridiron</title>" "$BODY" || fail "body has no Gridiron title — wrong site or empty build"
+grep -qi "<title>Grid Iron Picks</title>" "$BODY" || fail "body has no Grid Iron Picks title — wrong site or empty build"
 grep -qi "<script" "$BODY" || fail "body has no script tag — build looks empty"
 
 echo "  ✓ ${SITE} → 200, app shell present"

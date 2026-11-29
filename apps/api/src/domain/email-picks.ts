@@ -77,13 +77,13 @@ export async function emailPicksToCommissioner(
     '',
     `Reply to ${senderEmail} to reach them directly.`,
     '',
-    '— Gridiron',
+    '— Grid Iron Picks',
   ].join('\n');
 
   await deps.mailer.send({
     to: commissionerEmail,
     cc: senderEmail,
-    subject: `Gridiron: ${possessive(membership.displayName)} week ${String(week)} picks`,
+    subject: `Grid Iron Picks: ${possessive(membership.displayName)} week ${String(week)} picks`,
     text,
   });
 

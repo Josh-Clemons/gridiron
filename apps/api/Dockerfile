@@ -1,5 +1,5 @@
 # =============================================================================
-#  Gridiron API — production image
+#  Grid Iron Picks API — production image
 #
 #  Built from the repo root, not from apps/api:
 #      docker compose -f ~/Applications/gridiron/docker-compose.yml build

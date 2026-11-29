@@ -1,4 +1,4 @@
-# Gridiron
+# Grid Iron Picks
 
 An NFL pick'em app for a pool that has run since 2007.
 

@@ -41,7 +41,7 @@ export function AppShell() {
             to="/leagues"
             sx={{ flexGrow: 1, color: 'inherit', textDecoration: 'none', letterSpacing: '0.02em' }}
           >
-            Gridiron
+            Grid Iron Picks
           </Typography>
           <Tooltip title="Settings">
             <IconButton color="inherit" component={Link} to="/settings" aria-label="Settings">

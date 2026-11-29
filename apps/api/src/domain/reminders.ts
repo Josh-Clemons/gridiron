@@ -70,7 +70,7 @@ export async function runReminders(deps: Deps): Promise<ReminderResult> {
     targets.map(async (target) => {
       await deps.mailer.send({
         to: target.email,
-        subject: `Gridiron: finish your week ${String(week)} picks`,
+        subject: `Grid Iron Picks: finish your week ${String(week)} picks`,
         text: [
           `Hi ${target.displayName},`,
           '',
@@ -78,7 +78,7 @@ export async function runReminders(deps: Deps): Promise<ReminderResult> {
           '',
           `Pick them now: ${deps.config.appUrl}/leagues/${String(target.leagueId)}`,
           '',
-          '— Gridiron',
+          '— Grid Iron Picks',
         ].join('\n'),
       });
       await recordReminder(deps, target.memberId, season.id, week);

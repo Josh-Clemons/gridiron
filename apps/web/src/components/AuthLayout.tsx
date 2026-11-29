@@ -31,7 +31,7 @@ export function AuthLayout({
       <Stack spacing={3}>
         <Box textAlign="center">
           <Typography variant="h1" color="primary.main">
-            Gridiron
+            Grid Iron Picks
           </Typography>
           <Typography variant="body2" color="text.secondary">
             Win 5 &middot; Place 3 &middot; Show 1

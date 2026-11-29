@@ -1,4 +1,4 @@
-# Gridiron sync schedule — install with `crontab -e`, or `crontab scripts/crontab.example`.
+# Grid Iron Picks sync schedule — install with `crontab -e`, or `crontab scripts/crontab.example`.
 #
 # Times are America/Chicago, matching the machine and the container TZ.
 # Every run is idempotent: re-running costs a few HTTP requests and changes nothing

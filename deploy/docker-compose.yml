@@ -1,5 +1,5 @@
 # =============================================================================
-#  Gridiron — production stack (gridironpicks.us)
+#  Grid Iron Picks — production stack (gridironpicks.us)
 #
 #  Source of truth (git-tracked): ~/Projects/gridiron/deploy/docker-compose.yml
 #  Live: ~/Applications/gridiron/docker-compose.yml is a SYMLINK to this file, so
