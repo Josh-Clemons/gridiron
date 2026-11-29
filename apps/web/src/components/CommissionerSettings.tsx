@@ -1,4 +1,5 @@
 import ArchiveIcon from '@mui/icons-material/Archive';
+import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import UnarchiveIcon from '@mui/icons-material/Unarchive';
 import Alert from '@mui/material/Alert';
@@ -15,9 +16,11 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { League } from '@gridiron/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import {
   archiveLeague,
+  deleteLeague,
   regenerateInvite,
   renameLeague,
   setCommissionerEmail,
@@ -27,13 +30,16 @@ import { leagueQuery } from '../api/queries';
 import { errorMessage } from './AuthLayout';
 import { useToast } from './Toast';
 
-/** League-level settings: rename, re-invite, and archive/roll-forward. */
+/** League-level settings: rename, re-invite, archive/roll-forward, and soft delete. */
 export function CommissionerSettings({ league }: { league: League }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const toast = useToast();
   const [name, setName] = useState(league.name);
   const [email, setEmail] = useState(league.commissionerEmail ?? '');
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteName, setDeleteName] = useState('');
 
   useEffect(() => {
     setName(league.name);
@@ -91,6 +97,17 @@ export function CommissionerSettings({ league }: { league: League }) {
         league.archivedAt === null ? 'League archived — picks are frozen' : 'League unarchived',
         'success',
       );
+    },
+    onError: reportError,
+  });
+
+  const remove = useMutation({
+    mutationFn: () => deleteLeague(league.id),
+    onSuccess: async () => {
+      setConfirmDelete(false);
+      await queryClient.invalidateQueries({ queryKey: ['leagues'] });
+      toast.show('League deleted', 'success');
+      await navigate({ to: '/leagues' });
     },
     onError: reportError,
   });
@@ -185,6 +202,20 @@ export function CommissionerSettings({ league }: { league: League }) {
             {archived ? 'Unarchive league' : 'Archive league'}
           </Button>
         </Box>
+
+        <Box>
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<DeleteForeverIcon />}
+            onClick={() => {
+              setDeleteName('');
+              setConfirmDelete(true);
+            }}
+          >
+            Delete league
+          </Button>
+        </Box>
       </Stack>
 
       <Dialog
@@ -225,6 +256,53 @@ export function CommissionerSettings({ league }: { league: League }) {
             loading={toggleArchive.isPending}
           >
             {archived ? 'Unarchive' : 'Archive'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={confirmDelete}
+        onClose={() => {
+          setConfirmDelete(false);
+        }}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>Delete league?</DialogTitle>
+        <DialogContent>
+          <Typography>
+            “{league.name}” disappears for every member — picks, standings, and history included.
+            Nothing is destroyed: an operator can restore it later if needed.
+          </Typography>
+          <TextField
+            label={`Type “${league.name}” to confirm`}
+            value={deleteName}
+            onChange={(event) => {
+              setDeleteName(event.target.value);
+            }}
+            size="small"
+            fullWidth
+            sx={{ mt: 2 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => {
+              setConfirmDelete(false);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={() => {
+              remove.mutate();
+            }}
+            loading={remove.isPending}
+            disabled={deleteName !== league.name}
+          >
+            Delete
           </Button>
         </DialogActions>
       </Dialog>

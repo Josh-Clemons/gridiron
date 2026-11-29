@@ -59,7 +59,12 @@ export async function membersNeedingReminder(
       ),
     )
     .where(
-      and(isNull(leagueMembers.removedAt), isNull(leagues.archivedAt), isNull(pickReminders.id)),
+      and(
+        isNull(leagueMembers.removedAt),
+        isNull(leagues.archivedAt),
+        isNull(leagues.deletedAt),
+        isNull(pickReminders.id),
+      ),
     )
     .groupBy(
       leagueMembers.id,

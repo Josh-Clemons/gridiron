@@ -13,6 +13,7 @@ export interface LeagueAdminRow {
   readonly commissionerEmail: string | null;
   readonly createdAt: Date;
   readonly archivedAt: Date | null;
+  readonly deletedAt: Date | null;
 }
 
 const selection = {
@@ -22,6 +23,7 @@ const selection = {
   commissionerEmail: leagues.commissionerEmail,
   createdAt: leagues.createdAt,
   archivedAt: leagues.archivedAt,
+  deletedAt: leagues.deletedAt,
 };
 
 export async function renameLeagueRow(
@@ -77,6 +79,28 @@ export async function setLeagueArchived(
   const rows = await deps.db
     .update(leagues)
     .set({ archivedAt: archived ? now : null })
+    .where(eq(leagues.id, leagueId))
+    .returning(selection);
+  const row = rows[0];
+  if (row === undefined) throw notFound('league not found');
+  return row;
+}
+
+/**
+ * Soft delete (or restore) a league.
+ *
+ * Only the flag on the league row changes — members, picks, corrections, champions
+ * and workbooks are untouched, so restoring brings the league back exactly as it was.
+ */
+export async function setLeagueDeleted(
+  deps: Deps,
+  leagueId: number,
+  deleted: boolean,
+  now: Date,
+): Promise<LeagueAdminRow> {
+  const rows = await deps.db
+    .update(leagues)
+    .set({ deletedAt: deleted ? now : null })
     .where(eq(leagues.id, leagueId))
     .returning(selection);
   const row = rows[0];

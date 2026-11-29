@@ -31,6 +31,11 @@ export const leagueSchema = z.object({
   createdAt: instantSchema,
   archivedAt: instantSchema.nullable(),
   /**
+   * Soft delete. Deleted leagues never reach the client through normal routes;
+   * only the delete/restore responses carry a non-null value.
+   */
+  deletedAt: instantSchema.nullable(),
+  /**
    * Whether the league has a commissioner email. The pick page's "email the
    * commissioner" button keys off this, and members see the boolean rather than the
    * address itself.

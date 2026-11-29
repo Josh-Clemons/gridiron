@@ -47,6 +47,10 @@ export const archiveLeague = (leagueId: number): Promise<League> =>
 export const unarchiveLeague = (leagueId: number): Promise<League> =>
   request(adminPath(leagueId, '/unarchive'), { method: 'POST', schema: leagueSchema });
 
+/** Soft delete — the league vanishes for everyone; recovery is an operator action. */
+export const deleteLeague = (leagueId: number): Promise<League> =>
+  request(adminPath(leagueId, ''), { method: 'DELETE', schema: leagueSchema });
+
 export const setCommissionerEmail = (leagueId: number, email: string | null): Promise<League> =>
   request(adminPath(leagueId, '/commissioner-email'), {
     method: 'PATCH',

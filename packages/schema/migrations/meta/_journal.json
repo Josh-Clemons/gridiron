@@ -71,6 +71,13 @@
       "when": 1795314217729,
       "tag": "0009_game_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795992490565,
+      "tag": "0010_league_soft_delete",
+      "breakpoints": true
     }
   ]
 }

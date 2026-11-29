@@ -5,6 +5,7 @@ import {
   regenerateInviteCode,
   renameLeagueRow,
   setLeagueArchived,
+  setLeagueDeleted,
   setLeagueCommissionerEmail,
   type LeagueAdminRow,
 } from '../data/league-admin';
@@ -25,6 +26,7 @@ function toWireLeague(row: LeagueAdminRow, actor: Membership, memberCount: numbe
     role: actor.role,
     createdAt: row.createdAt.toISOString(),
     archivedAt: row.archivedAt?.toISOString() ?? null,
+    deletedAt: row.deletedAt?.toISOString() ?? null,
     // `assertOwner` has already run, so the caller is the owner (or an admin) and
     // may see the address; every other member gets null from the member-facing route.
     hasCommissionerEmail: row.commissionerEmail !== null,
@@ -56,6 +58,23 @@ export async function archiveLeague(deps: Deps, actor: Membership): Promise<Leag
 export async function unarchiveLeague(deps: Deps, actor: Membership): Promise<League> {
   assertOwner(actor);
   const row = await setLeagueArchived(deps, actor.leagueId, false, deps.now());
+  return toWireLeague(row, actor, await countMembers(deps, actor.leagueId));
+}
+
+/**
+ * Soft-delete the league. It vanishes from every list and route for every member,
+ * but nothing is destroyed — `restoreLeague` brings it all back.
+ */
+export async function deleteLeague(deps: Deps, actor: Membership): Promise<League> {
+  assertOwner(actor);
+  const row = await setLeagueDeleted(deps, actor.leagueId, true, deps.now());
+  return toWireLeague(row, actor, await countMembers(deps, actor.leagueId));
+}
+
+/** Undo a soft delete. Leaves the archive flag alone; idempotent on a live league. */
+export async function restoreLeague(deps: Deps, actor: Membership): Promise<League> {
+  assertOwner(actor);
+  const row = await setLeagueDeleted(deps, actor.leagueId, false, deps.now());
   return toWireLeague(row, actor, await countMembers(deps, actor.leagueId));
 }
 

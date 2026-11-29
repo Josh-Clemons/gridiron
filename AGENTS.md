@@ -57,6 +57,8 @@ deploy/             docker-compose.yml (source of truth), symlinked into ~/Appli
 - **Importer is dry-run by default** — every stage except the write runs either
   way; `--apply` is explicit.
 - **Sync and import are idempotent** — re-running after a failure is always safe.
+- **Deletion is always soft** — picks (`deleted_at`), roster slots (`removed_at`) and
+  leagues (`deleted_at`) are flagged, never destroyed; league restore is operator-only.
 - **Secrets never enter the repo** — they live in `~/.config/gridiron.env` (0600).
 - **Source-of-truth configs are symlinked into place** (e.g. `deploy/docker-compose.yml`
   → `~/Applications/gridiron/docker-compose.yml`); editing the repo file deploys it.

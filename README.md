@@ -90,6 +90,8 @@ PATCH  /leagues/:id/admin/settings { "name": "..." }
 POST   /leagues/:id/admin/invite   regenerate the invite code
 POST   /leagues/:id/admin/archive  freeze picks at season end
 POST   /leagues/:id/admin/unarchive
+DELETE /leagues/:id/admin           soft-delete the league (hidden from everyone)
+POST   /leagues/:id/admin/restore   undo a soft delete (operator recovery; no UI)
 GET    /leagues/:id/admin/members    owner roster management, including removed slots
 PATCH  /leagues/:id/admin/members/:memberId
 DELETE /leagues/:id/admin/members/:memberId
@@ -141,6 +143,15 @@ it; where both slots hold a pick for the same week and slot — or the same team
 slot that season — the claimed member's pick wins and the incoming one is soft-deleted,
 mirroring the importer's never-overwrite-a-human rule. The placeholder is marked
 removed, never deleted, so the correction log keeps its references.
+
+Deleting a league (commissioner settings, behind a type-the-name confirmation) is also
+soft: `leagues.deleted_at` is set and the league vanishes from every list and route for
+every member — the invite code reads as invalid and reminders stop. Nothing is
+destroyed; members, picks, corrections, champions and workbooks are untouched. There
+is deliberately no UI to bring it back: recovery is an operator action, either
+`POST /leagues/:id/admin/restore` as the owner/admin or
+`UPDATE leagues SET deleted_at = NULL WHERE id = …` on the database. Restoring leaves
+the archive flag alone, so the league returns in the exact state it left.
 
 Password reset builds and sends a real message through a `Mailer` interface. Production
 sends through Resend's HTTP API — one `fetch`, no SMTP client — and development prints

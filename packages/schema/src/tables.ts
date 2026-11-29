@@ -226,6 +226,12 @@ export const leagues = pgTable(
     commissionerEmail: text('commissioner_email'),
     createdAt: createdAt(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    /**
+     * Soft delete. A deleted league disappears from every list and route, but all
+     * rows (members, picks, corrections, champions, workbooks) are kept untouched so
+     * clearing this column restores the league exactly as it was.
+     */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (table) => [uniqueIndex('leagues_invite_code_key').on(table.inviteCode)],
 );

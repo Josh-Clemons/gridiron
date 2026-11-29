@@ -12,7 +12,12 @@ import {
 } from '@gridiron/contracts';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { requireMember, requireMembership, requireOwner } from '../data/leagues';
+import {
+  requireMember,
+  requireMembership,
+  requireMembershipAllowingDeleted,
+  requireOwner,
+} from '../data/leagues';
 import { requireManagedMember } from '../data/members';
 import { assertWeekInSeason, resolveSeason } from '../data/seasons';
 import type { Deps } from '../deps';
@@ -20,8 +25,10 @@ import { correctPick, getMemberPicks, listCorrectionLog } from '../domain/correc
 import { exportLeagueWorkbook } from '../domain/export';
 import {
   archiveLeague,
+  deleteLeague,
   regenerateLeagueInvite,
   renameLeague,
+  restoreLeague,
   setCommissionerEmail,
   unarchiveLeague,
 } from '../domain/league-admin';
@@ -104,6 +111,29 @@ export function adminRoutes(deps: Deps) {
     const { leagueId } = readParams(c, leagueParamSchema);
     const membership = requireOwner(await requireMembership(deps, leagueId, c.get('user').id));
     return c.json(await unarchiveLeague(deps, membership));
+  });
+
+  /**
+   * Soft-delete the league. It disappears from every member's UI and every route,
+   * but all data is kept — the restore endpoint below brings it back intact.
+   */
+  app.delete('/leagues/:leagueId/admin', async (c) => {
+    const { leagueId } = readParams(c, leagueParamSchema);
+    const membership = requireOwner(await requireMembership(deps, leagueId, c.get('user').id));
+    return c.json(await deleteLeague(deps, membership));
+  });
+
+  /**
+   * Undo a soft delete. The only route that can see a deleted league, so it uses
+   * the allowing-deleted membership gate; the owner/admin check still applies.
+   * There is no UI for this — recovery is an operator action (API call or DB).
+   */
+  app.post('/leagues/:leagueId/admin/restore', async (c) => {
+    const { leagueId } = readParams(c, leagueParamSchema);
+    const membership = requireOwner(
+      await requireMembershipAllowingDeleted(deps, leagueId, c.get('user').id),
+    );
+    return c.json(await restoreLeague(deps, membership));
   });
 
   /** Upload a workbook; it is stored and validated, but nothing is imported yet. */

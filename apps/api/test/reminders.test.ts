@@ -135,4 +135,15 @@ describe('pick reminders', () => {
     expect(result.sent).toBe(0);
     expect(harness.mailer.sent).toHaveLength(0);
   });
+
+  it('never emails members of a deleted league', async () => {
+    const { owner, leagueId } = await leagueWithTwoAccounts();
+    expect((await owner.delete(`/leagues/${String(leagueId)}/admin`)).status).toBe(200);
+    harness.setNow(ELEVEN);
+
+    const result = await runReminders(harness.deps);
+
+    expect(result.sent).toBe(0);
+    expect(harness.mailer.sent).toHaveLength(0);
+  });
 });

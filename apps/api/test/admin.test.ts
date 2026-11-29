@@ -1,4 +1,4 @@
-import { leagueMembers } from '@gridiron/schema';
+import { leagueMembers, picks } from '@gridiron/schema';
 import { desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ApiClient, createHarness, insertGames, type Harness, signUp } from './helpers';
@@ -203,6 +203,85 @@ describe('league settings', () => {
     expect((await guest.post(`/leagues/${String(leagueId)}/admin/invite`)).status).toBe(403);
     expect((await guest.post(`/leagues/${String(leagueId)}/admin/archive`)).status).toBe(403);
     expect((await guest.post(`/leagues/${String(leagueId)}/admin/unarchive`)).status).toBe(403);
+    expect((await guest.delete(`/leagues/${String(leagueId)}/admin`)).status).toBe(403);
+    expect((await guest.post(`/leagues/${String(leagueId)}/admin/restore`)).status).toBe(403);
+  });
+});
+
+describe('commissioner league delete', () => {
+  it('soft-deletes the league: gone from every list and route, data kept', async () => {
+    const { owner, guest, leagueId, guestMemberId } = await setup();
+    expect(
+      (await guest.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' })).status,
+    ).toBe(200);
+    const { inviteCode } = (await owner.get<{ inviteCode: string }>(`/leagues/${String(leagueId)}`))
+      .body;
+
+    const deleted = await owner.delete<{ deletedAt: string | null }>(
+      `/leagues/${String(leagueId)}/admin`,
+    );
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.deletedAt).not.toBeNull();
+
+    // Vanished for every member, not just the owner.
+    expect((await owner.get<{ leagues: unknown[] }>('/leagues')).body.leagues).toEqual([]);
+    expect((await guest.get<{ leagues: unknown[] }>('/leagues')).body.leagues).toEqual([]);
+    expect((await owner.get(`/leagues/${String(leagueId)}`)).status).toBe(404);
+    expect(
+      (await guest.put(`/leagues/${String(leagueId)}/picks/1/place`, { teamId: 'BUF' })).status,
+    ).toBe(404);
+    expect((await owner.post(`/leagues/${String(leagueId)}/admin/archive`)).status).toBe(404);
+
+    // The invite code reads as invalid, same wording as a code that never existed.
+    expect((await guest.get(`/leagues/preview?code=${inviteCode}`)).status).toBe(404);
+    const stranger = await signUp(harness.app, 'third@example.com', 'Third');
+    expect((await stranger.post('/leagues/join', { inviteCode })).status).toBe(404);
+
+    // Nothing was destroyed — the pick is still sitting on the roster slot.
+    const kept = await harness.db
+      .select({ id: picks.id })
+      .from(picks)
+      .where(eq(picks.leagueMemberId, guestMemberId));
+    expect(kept).toHaveLength(1);
+  });
+
+  it('restores a deleted league exactly as it was, archive flag included', async () => {
+    const { owner, guest, leagueId, guestMemberId } = await setup();
+    await guest.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' });
+    await owner.post(`/leagues/${String(leagueId)}/admin/archive`);
+    await owner.delete(`/leagues/${String(leagueId)}/admin`);
+
+    const restored = await owner.post<{ deletedAt: string | null; archivedAt: string | null }>(
+      `/leagues/${String(leagueId)}/admin/restore`,
+    );
+    expect(restored.status).toBe(200);
+    expect(restored.body.deletedAt).toBeNull();
+    // Deleting does not unarchive — the league comes back in the state it left.
+    expect(restored.body.archivedAt).not.toBeNull();
+
+    // Visible again for everyone, history intact.
+    expect(
+      (await guest.get<{ leagues: { id: number }[] }>('/leagues')).body.leagues.map((l) => l.id),
+    ).toEqual([leagueId]);
+    const kept = await harness.db
+      .select({ id: picks.id })
+      .from(picks)
+      .where(eq(picks.leagueMemberId, guestMemberId));
+    expect(kept).toHaveLength(1);
+
+    // Unarchive and picks work again; restoring twice is a safe no-op.
+    await owner.post(`/leagues/${String(leagueId)}/admin/unarchive`);
+    expect(
+      (await guest.put(`/leagues/${String(leagueId)}/picks/1/place`, { teamId: 'BUF' })).status,
+    ).toBe(200);
+    expect((await owner.post(`/leagues/${String(leagueId)}/admin/restore`)).status).toBe(200);
+  });
+
+  it('turns strangers away from delete and restore without confirming the league exists', async () => {
+    const { leagueId } = await setup();
+    const stranger = await signUp(harness.app, 'third@example.com', 'Third');
+    expect((await stranger.delete(`/leagues/${String(leagueId)}/admin`)).status).toBe(404);
+    expect((await stranger.post(`/leagues/${String(leagueId)}/admin/restore`)).status).toBe(404);
   });
 });
 
@@ -280,14 +359,14 @@ describe('commissioner pick corrections', () => {
     const { owner, guest, leagueId, guestMemberId } = await setup();
     await guest.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' });
 
-    const picks = await owner.get<{
+    const response = await owner.get<{
       week: number;
       picks: { slot: string; teamId: string; source: string }[];
     }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`);
 
-    expect(picks.status).toBe(200);
-    expect(picks.body.week).toBe(1);
-    expect(picks.body.picks).toEqual([
+    expect(response.status).toBe(200);
+    expect(response.body.week).toBe(1);
+    expect(response.body.picks).toEqual([
       expect.objectContaining({ slot: 'win', teamId: 'KC', source: 'app' }),
     ]);
 

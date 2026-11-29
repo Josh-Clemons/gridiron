@@ -33,6 +33,7 @@ export interface Membership {
   readonly inviteCode: string;
   readonly createdAt: Date;
   readonly archivedAt: Date | null;
+  readonly deletedAt: Date | null;
   /** Where pick submissions go, once the owner sets one. */
   readonly commissionerEmail: string | null;
 }
@@ -45,10 +46,33 @@ export interface Membership {
  * than "forbidden": leagues are private, and confirming one exists to someone without
  * the invite code is itself a leak.
  */
-export async function requireMembership(
+export function requireMembership(
   deps: Deps,
   leagueId: number,
   userId: number,
+): Promise<Membership> {
+  return resolveMembership(deps, leagueId, userId, false);
+}
+
+/**
+ * The same gate, but it also resolves soft-deleted leagues.
+ *
+ * Only the restore route may use this — every other league-scoped route must go
+ * through `requireMembership` so a deleted league reads as "not found" everywhere.
+ */
+export function requireMembershipAllowingDeleted(
+  deps: Deps,
+  leagueId: number,
+  userId: number,
+): Promise<Membership> {
+  return resolveMembership(deps, leagueId, userId, true);
+}
+
+async function resolveMembership(
+  deps: Deps,
+  leagueId: number,
+  userId: number,
+  includeDeleted: boolean,
 ): Promise<Membership> {
   const rows = await deps.db
     .select({
@@ -61,6 +85,7 @@ export async function requireMembership(
       inviteCode: leagues.inviteCode,
       createdAt: leagues.createdAt,
       archivedAt: leagues.archivedAt,
+      deletedAt: leagues.deletedAt,
       commissionerEmail: leagues.commissionerEmail,
     })
     .from(leagueMembers)
@@ -71,6 +96,7 @@ export async function requireMembership(
         eq(leagueMembers.leagueId, leagueId),
         eq(leagueMembers.userId, userId),
         isNull(leagueMembers.removedAt),
+        ...(includeDeleted ? [] : [isNull(leagues.deletedAt)]),
       ),
     )
     .limit(1);
@@ -165,12 +191,19 @@ export function listMemberships(deps: Deps, userId: number): Promise<Membership[
       inviteCode: leagues.inviteCode,
       createdAt: leagues.createdAt,
       archivedAt: leagues.archivedAt,
+      deletedAt: leagues.deletedAt,
       commissionerEmail: leagues.commissionerEmail,
     })
     .from(leagueMembers)
     .innerJoin(leagues, eq(leagues.id, leagueMembers.leagueId))
     .innerJoin(users, eq(users.id, leagueMembers.userId))
-    .where(and(eq(leagueMembers.userId, userId), isNull(leagueMembers.removedAt)))
+    .where(
+      and(
+        eq(leagueMembers.userId, userId),
+        isNull(leagueMembers.removedAt),
+        isNull(leagues.deletedAt),
+      ),
+    )
     .orderBy(leagues.name);
 }
 
@@ -214,6 +247,7 @@ export async function createLeague(
           inviteCode: league.inviteCode,
           createdAt: league.createdAt,
           archivedAt: league.archivedAt,
+          deletedAt: league.deletedAt,
           commissionerEmail: league.commissionerEmail,
         };
       });
@@ -241,7 +275,11 @@ export interface JoinPreview {
  * five weeks of history sitting there and takes it over.
  */
 export async function previewJoin(deps: Deps, code: string, userId: number): Promise<JoinPreview> {
-  const rows = await deps.db.select().from(leagues).where(eq(leagues.inviteCode, code)).limit(1);
+  const rows = await deps.db
+    .select()
+    .from(leagues)
+    .where(and(eq(leagues.inviteCode, code), isNull(leagues.deletedAt)))
+    .limit(1);
   const league = rows[0];
   if (league === undefined) throw notFound('invalid invite code');
 
@@ -308,7 +346,7 @@ export async function joinLeague(
   const rows = await deps.db
     .select()
     .from(leagues)
-    .where(eq(leagues.inviteCode, input.inviteCode))
+    .where(and(eq(leagues.inviteCode, input.inviteCode), isNull(leagues.deletedAt)))
     .limit(1);
   const league = rows[0];
   if (league === undefined) throw notFound('invalid invite code');
@@ -343,6 +381,7 @@ export async function joinLeague(
     inviteCode: league.inviteCode,
     createdAt: league.createdAt,
     archivedAt: league.archivedAt,
+    deletedAt: league.deletedAt,
     commissionerEmail: league.commissionerEmail,
   });
 
