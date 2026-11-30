@@ -114,7 +114,7 @@ GET    /leagues/:id/standings.csv?season=YYYY   totals, weekly points, and locke
 GET    /leagues/:id/standings?week=N  ranks plus each member's locked picks
 GET    /leagues/:id/usage             teams left in each of Win/Place/Show
 GET    /teams                         the 32 teams and their names, no session needed
-POST   /contact                       message the commissioner; email only, requires sign-in
+POST   /contact                       report an issue; emailed to the operator, requires sign-in
 GET    /health
 ```
 

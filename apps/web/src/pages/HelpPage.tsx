@@ -11,7 +11,7 @@ import { errorMessage, fieldErrors } from '../components/AuthLayout';
 import { useToast } from '../components/Toast';
 
 /**
- * The support form: a message straight to the commissioner's inbox.
+ * The support form: a message straight to the operator's inbox.
  *
  * The sender is the signed-in player — the API reads their name and email from the
  * session — so the form only asks what only the player knows: a subject and a message.
@@ -42,7 +42,7 @@ export function HelpPage() {
         <Stack spacing={0.5}>
           <Typography variant="h2">Help</Typography>
           <Typography variant="body2" color="text.secondary">
-            Messages go straight to the commissioner.
+            Report an issue and we'll get back to you.
           </Typography>
         </Stack>
 
