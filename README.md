@@ -114,6 +114,7 @@ GET    /leagues/:id/standings.csv?season=YYYY   totals, weekly points, and locke
 GET    /leagues/:id/standings?week=N  ranks plus each member's locked picks
 GET    /leagues/:id/usage             teams left in each of Win/Place/Show
 GET    /teams                         the 32 teams and their names, no session needed
+POST   /contact                       message the commissioner; email only, requires sign-in
 GET    /health
 ```
 
@@ -160,6 +161,11 @@ console one writes a working reset link into the journal and mails nobody. Build
 mailer with `mailerFor(config)` rather than `createMailer` directly: passing a transport
 without its credentials type-checks and then throws only under `resend`, which is to say
 only in production.
+
+The Help page (`POST /contact`) is the same shape: a signed-in player's message is
+emailed to the operator at `CONTACT_TO`, with the sender's address as reply-to and cc'd
+back to them as a receipt. It is rate-limited like the auth endpoints and, deliberately,
+has no database row — it is a one-way email until a reporting system is worth building.
 
 Integration tests run against a real Postgres in a Testcontainer — migrations and seed
 included, because constraints like the season-reuse index only exist in the database.

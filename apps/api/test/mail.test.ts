@@ -107,6 +107,7 @@ describe('choosing a transport', () => {
       MAIL_TRANSPORT: 'resend',
       RESEND_API_KEY: RESEND.apiKey,
       MAIL_FROM: RESEND.from,
+      CONTACT_TO: 'operator@example.com',
     });
 
     expect(mailerFor(config)).toBeInstanceOf(ResendMailer);
@@ -132,6 +133,19 @@ describe('mail configuration', () => {
     );
   });
 
+  it('refuses to start in production without a contact address', () => {
+    expect(() =>
+      loadConfig({
+        ...BASE_ENV,
+        NODE_ENV: 'production',
+        MAIL_TRANSPORT: 'resend',
+        RESEND_API_KEY: RESEND.apiKey,
+        MAIL_FROM: RESEND.from,
+        APP_URL: 'https://gridironpicks.us',
+      }),
+    ).toThrow(/production needs CONTACT_TO/u);
+  });
+
   /**
    * The console transport writes a working reset link into the log and mails nobody.
    * Reaching production with it is a mistake worth refusing to boot over.
@@ -142,6 +156,7 @@ describe('mail configuration', () => {
         ...BASE_ENV,
         NODE_ENV: 'production',
         APP_URL: 'https://gridironpicks.us',
+        CONTACT_TO: 'operator@example.com',
       }),
     ).toThrow(/production needs MAIL_TRANSPORT=resend/u);
   });

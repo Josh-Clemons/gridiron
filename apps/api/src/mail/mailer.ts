@@ -6,6 +6,8 @@ export interface Message {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
+  /** Where a reply should go — the sender's address, so "Reply" reaches them. */
+  readonly replyTo?: string;
   /** Copied as a receipt — for example the sender's own address. */
   readonly cc?: string;
 }
@@ -26,7 +28,7 @@ export interface Mailer {
 export class ConsoleMailer implements Mailer {
   send(message: Message): Promise<void> {
     console.info(
-      `[mail] to=${message.to}${message.cc === undefined ? '' : ` cc=${message.cc}`} subject=${message.subject}\n${message.text}`,
+      `[mail] to=${message.to}${message.replyTo === undefined ? '' : ` replyTo=${message.replyTo}`}${message.cc === undefined ? '' : ` cc=${message.cc}`} subject=${message.subject}\n${message.text}`,
     );
     return Promise.resolve();
   }

@@ -38,6 +38,8 @@ const configSchema = z.object({
   RESEND_API_KEY: z.string().min(1).optional(),
   /** RFC 5322 sender on a Resend-verified domain. Required by `resend`. */
   MAIL_FROM: z.string().min(1).optional(),
+  /** Where a signed-in player's contact message is delivered. Required in production. */
+  CONTACT_TO: z.email().optional(),
   /**
    * Defaults on everywhere except tests, where dozens of accounts get registered from
    * one address in a second. The limiter's own test turns it back on explicitly.
@@ -81,6 +83,8 @@ export interface Config {
   readonly mailTransport: MailTransport;
   /** Defined only when `mailTransport` is `resend`, where it is guaranteed. */
   readonly resend: ResendConfig | undefined;
+  /** Where a signed-in player's contact message is delivered; resolved at startup. */
+  readonly contactTo: string;
   readonly rateLimitEnabled: boolean;
   /**
    * Milliseconds to add to the real clock. Zero in every normal run; non-zero only
@@ -126,6 +130,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   }
 
+  if (value.NODE_ENV === 'production' && value.CONTACT_TO === undefined) {
+    throw new Error('invalid environment — production needs CONTACT_TO');
+  }
+
   /**
    * The console transport prints reset links in full. In production that writes a
    * working credential into the journal and sends nothing to the player, so it is a
@@ -155,6 +163,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       value.RESEND_API_KEY !== undefined && value.MAIL_FROM !== undefined
         ? { apiKey: value.RESEND_API_KEY, from: value.MAIL_FROM }
         : undefined,
+    contactTo: value.CONTACT_TO ?? 'operator@gridironpicks.us',
     rateLimitEnabled:
       value.RATE_LIMIT === undefined ? value.NODE_ENV !== 'test' : value.RATE_LIMIT === 'on',
     clockOffsetMs,

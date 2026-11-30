@@ -12,6 +12,7 @@ import { adminRoutes } from './routes/admin';
 import { archiveRoutes } from './routes/archive';
 import { authRoutes } from './routes/auth';
 import { boardRoutes } from './routes/board';
+import { contactRoutes } from './routes/contact';
 import { healthRoutes } from './routes/health';
 import { leagueRoutes } from './routes/leagues';
 import { teamRoutes } from './routes/teams';
@@ -73,6 +74,7 @@ export function createApp(deps: Deps) {
   app.route('/', healthRoutes(deps));
   app.route('/', teamRoutes(deps));
   app.route('/', authRoutes(deps));
+  app.route('/', contactRoutes(deps));
   app.route('/', leagueRoutes(deps));
   app.route('/', boardRoutes(deps));
   app.route('/', archiveRoutes(deps));

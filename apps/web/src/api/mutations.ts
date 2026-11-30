@@ -297,3 +297,6 @@ export function usePickMutations(leagueId: number, season: SeasonArg, week: numb
 
   return { setPick, clearPick };
 }
+
+export const sendContactMessage = (subject: string, message: string): Promise<void> =>
+  requestVoid('/contact', { method: 'POST', body: { subject, message } });

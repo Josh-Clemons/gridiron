@@ -1,4 +1,5 @@
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -43,6 +44,11 @@ export function AppShell() {
           >
             Grid Iron Picks
           </Typography>
+          <Tooltip title="Help">
+            <IconButton color="inherit" component={Link} to="/help" aria-label="Help">
+              <HelpOutlineIcon />
+            </IconButton>
+          </Tooltip>
           <Tooltip title="Settings">
             <IconButton color="inherit" component={Link} to="/settings" aria-label="Settings">
               <AccountCircleIcon />

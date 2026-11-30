@@ -15,6 +15,7 @@ import { CommissionerPicksPage } from './pages/CommissionerPicksPage';
 import { CommissionerRosterPage } from './pages/CommissionerRosterPage';
 import { CommissionerWorkbooksPage } from './pages/CommissionerWorkbooksPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { HelpPage } from './pages/HelpPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { JoinPage } from './pages/JoinPage';
 import { LeagueLayout } from './pages/LeagueLayout';
@@ -180,6 +181,12 @@ const joinRoute = createRoute({
   component: JoinPage,
 });
 
+const helpRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/help',
+  component: HelpPage,
+});
+
 const leagueRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/leagues/$leagueId',
@@ -275,6 +282,7 @@ export const routeTree = rootRoute.addChildren([
   authedRoute.addChildren([
     leaguesRoute,
     settingsRoute,
+    helpRoute,
     joinRoute,
     leagueRoute.addChildren([
       pickRoute,
