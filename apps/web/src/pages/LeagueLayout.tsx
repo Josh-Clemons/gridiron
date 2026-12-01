@@ -20,7 +20,7 @@ import { errorMessage } from '../components/AuthLayout';
 import { GuidedTour } from '../components/GuidedTour';
 import { TabLink } from '../components/links';
 import { useToast } from '../components/Toast';
-import { commissionerTourSteps, memberTourSteps } from '../lib/tour';
+import { commissionerTourSteps, guidedTourEnabled, memberTourSteps } from '../lib/tour';
 
 /** Tab keys, in the order they appear. The index route — the pick page — is the default. */
 const TABS = ['usage', 'standings', 'history', 'champions', 'admin'] as const;
@@ -37,7 +37,7 @@ export function LeagueLayout() {
   const toast = useToast();
 
   // The tour runs once per account - the flag it sets on finish is why.
-  const [tourOpen, setTourOpen] = useState(!user.hasSeenTour);
+  const [tourOpen, setTourOpen] = useState(guidedTourEnabled && !user.hasSeenTour);
   const markTourSeen = useMutation({
     mutationFn: () => setTourSeen(true),
     onSuccess: (updated) => {

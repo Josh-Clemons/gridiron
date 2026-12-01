@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { changePassword, sessionQuery, setTourSeen, updateProfile } from '../api/queries';
 import { errorMessage, fieldErrors } from '../components/AuthLayout';
 import { useToast } from '../components/Toast';
+import { guidedTourEnabled } from '../lib/tour';
 
 /**
  * The signed-in player's own account.
@@ -26,7 +27,7 @@ export function SettingsPage({ user }: { user: User }) {
         <Typography variant="h2">Settings</Typography>
         <ProfileForm user={user} />
         <PasswordForm />
-        <TourForm />
+        {guidedTourEnabled && <TourForm />}
       </Stack>
     </Container>
   );

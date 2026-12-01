@@ -1,6 +1,15 @@
 import type { TourStep } from '../components/GuidedTour';
 
 /**
+ * Master switch for the guided tour.
+ *
+ * Set to `false` to turn the walkthrough off everywhere - both the first-visit
+ * auto-show in the league layout and the "Show me around again" button in Settings.
+ * The step content stays put; flip this back to `true` to re-enable.
+ */
+export const guidedTourEnabled = false;
+
+/**
  * The guided tour's content, kept beside (not inside) the component: the app will
  * change, and steps are plain data that anyone can reword without touching behaviour.
  *
