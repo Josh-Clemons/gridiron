@@ -154,8 +154,10 @@ export function GuidedTour({ steps, onDone }: GuidedTourProps) {
   }, [index]);
 
   // The spotlight follows its anchor: scroll and resize both move the rectangle.
+  // Measured on mobile too - there the ring still highlights the anchor; the card
+  // just docks to the bottom of the screen instead of sitting beside it.
   useEffect(() => {
-    if (anchorEl === null || isMobile) return noop;
+    if (anchorEl === null) return noop;
     const measure = (): void => {
       setRect(anchorEl.getBoundingClientRect());
     };
@@ -167,13 +169,28 @@ export function GuidedTour({ steps, onDone }: GuidedTourProps) {
       window.removeEventListener('scroll', measure, { capture: true });
       window.removeEventListener('resize', measure);
     };
-  }, [anchorEl, isMobile]);
+  }, [anchorEl]);
 
   if (steps.length === 0 || step === undefined) return null;
 
-  if (rect === null || isMobile) {
+  // No anchor found (or still looking for one): a plain card. On mobile it docks to
+  // the bottom of the screen so the page behind stays visible while it waits.
+  if (rect === null) {
     return (
-      <Dialog open fullScreen={isMobile} fullWidth maxWidth="sm" onClose={finish}>
+      <Dialog
+        open
+        fullWidth
+        maxWidth="sm"
+        onClose={finish}
+        sx={
+          isMobile
+            ? {
+                '& .MuiDialog-container': { alignItems: 'flex-end' },
+                '& .MuiDialog-paper': { borderRadius: '16px 16px 0 0' },
+              }
+            : undefined
+        }
+      >
         <Box sx={{ p: 3 }}>
           <TourCard
             step={step}
@@ -195,13 +212,22 @@ export function GuidedTour({ steps, onDone }: GuidedTourProps) {
     width: rect.width + SPOTLIGHT_PAD * 2,
     height: rect.height + SPOTLIGHT_PAD * 2,
   };
-  const left = Math.min(
-    Math.max(spotlight.left, MARGIN),
-    Math.max(window.innerWidth - CARD_WIDTH - MARGIN, MARGIN),
-  );
+
+  // Desktop sits the card beside the anchor (below when there's room). Mobile docks
+  // it to the bottom of the screen, leaving the highlighted anchor visible above.
+  const left = isMobile
+    ? MARGIN
+    : Math.min(
+        Math.max(spotlight.left, MARGIN),
+        Math.max(window.innerWidth - CARD_WIDTH - MARGIN, MARGIN),
+      );
   const below = spotlight.top + spotlight.height;
   const roomBelow = window.innerHeight - below > 260;
-  const top = roomBelow ? below + MARGIN : Math.max(MARGIN, spotlight.top - 280);
+  const top = isMobile
+    ? undefined
+    : roomBelow
+      ? below + MARGIN
+      : Math.max(MARGIN, spotlight.top - 280);
 
   return (
     <Box sx={{ position: 'fixed', inset: 0, zIndex: theme.zIndex.tooltip }}>
@@ -224,7 +250,11 @@ export function GuidedTour({ steps, onDone }: GuidedTourProps) {
           position: 'absolute',
           top,
           left,
-          width: `min(${String(CARD_WIDTH)}px, calc(100vw - ${String(MARGIN * 2)}px))`,
+          right: isMobile ? MARGIN : 'auto',
+          bottom: isMobile ? MARGIN : 'auto',
+          width: isMobile
+            ? 'auto'
+            : `min(${String(CARD_WIDTH)}px, calc(100vw - ${String(MARGIN * 2)}px))`,
           p: 2,
         }}
       >
