@@ -3,6 +3,10 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
@@ -10,7 +14,7 @@ import Typography from '@mui/material/Typography';
 import type { Team } from '@gridiron/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { emailPicksToCommissioner, usePickMutations } from '../api/mutations';
 import { boardQuery, leagueQuery, teamsQuery, usageQuery } from '../api/queries';
 import { errorMessage } from '../components/AuthLayout';
@@ -44,6 +48,7 @@ export function PickPage() {
   // pick page whether a commissioner email has been configured for the button below.
   const league = useQuery(leagueQuery(id));
   const toast = useToast();
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
 
   /**
    * Land on the live week, then say so in the URL.
@@ -83,6 +88,7 @@ export function PickPage() {
     mutationFn: () => emailPicksToCommissioner(id, search.season, week),
     onSuccess: () => {
       toast.show('Your picks are on their way to the commissioner', 'success');
+      setEmailDialogOpen(false);
       // Refetch so `picksEmailed` flips and the button disables immediately.
       void queryClient.invalidateQueries({ queryKey: ['board', id] });
     },
@@ -173,7 +179,7 @@ export function PickPage() {
               disabled={emailBlocked !== null}
               loading={sendPicks.isPending}
               onClick={() => {
-                sendPicks.mutate();
+                setEmailDialogOpen(true);
               }}
             >
               Email picks to commissioner
@@ -181,6 +187,41 @@ export function PickPage() {
           </span>
         </Tooltip>
       </Box>
+
+      <Dialog
+        open={emailDialogOpen}
+        onClose={() => {
+          setEmailDialogOpen(false);
+        }}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>Email picks to commissioner?</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Your Week {week} picks will be emailed to the commissioner. You'll be copied on the
+            email so you have a record of what was sent.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => {
+              setEmailDialogOpen(false);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            loading={sendPicks.isPending}
+            onClick={() => {
+              sendPicks.mutate();
+            }}
+          >
+            Send email
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {board.data.games.length === 0 ? (
         <Alert severity="info">No games are scheduled for week {board.data.week} yet.</Alert>
