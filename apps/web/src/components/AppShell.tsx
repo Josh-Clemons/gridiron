@@ -5,6 +5,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
 import IconButton from '@mui/material/IconButton';
+import MuiLink from '@mui/material/Link';
 import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
@@ -72,6 +73,22 @@ export function AppShell() {
       >
         <Outlet />
       </Container>
+
+      <Box
+        component="footer"
+        sx={{ py: 2, px: 1.5, textAlign: 'center', borderTop: 1, borderColor: 'divider' }}
+      >
+        <MuiLink
+          href="https://jdclemons.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+          color="text.secondary"
+          underline="hover"
+          sx={{ typography: 'body2' }}
+        >
+          Built by Josh Clemons &middot; jdclemons.dev
+        </MuiLink>
+      </Box>
     </Box>
   );
 }
