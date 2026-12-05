@@ -1,4 +1,6 @@
-# Grid Iron Picks sync schedule — install with `crontab -e`, or `crontab scripts/crontab.example`.
+# Grid Iron Picks sync schedule — merge in with `crontab -e`. Do NOT install this
+# file wholesale: the live crontab also carries non-gridiron jobs (Starlink dish
+# reboot) that a blind `crontab scripts/crontab.example` would drop.
 #
 # Times are America/Chicago, matching the machine and the container TZ.
 # Every run is idempotent: re-running costs a few HTTP requests and changes nothing
@@ -47,6 +49,14 @@ LOG=/home/josh/logs/gridiron-sync.log
 
 # A daily backstop, for a score corrected days later or a window we missed.
 30 6 * * *   $SYNC results >> $LOG 2>&1
+
+# --- Line refresh ---------------------------------------------------------------
+# ESPN strips odds at kickoff, so game lines only refresh while games are still
+# upcoming. The daily backstop alone left them up to 24h stale mid-week, when
+# injury news moves them. Four waking-hours runs keep the live week's lines at
+# most 4h old for 56 extra requests/week. A few ticks land inside the game
+# windows (e.g. Sunday noon); runs are idempotent, so the overlap is harmless.
+0 8,12,16,20 * * *   $SYNC results >> $LOG 2>&1
 
 # --- Reminders -----------------------------------------------------------------
 # 60 minutes before the Sunday games, to members who haven't finished their three

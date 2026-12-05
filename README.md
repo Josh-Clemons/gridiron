@@ -238,7 +238,10 @@ pnpm reminder                      # email members behind on their picks, pre-ki
 ```
 
 Cron runs exactly these commands — see `scripts/crontab.example` — so the automated
-path and the manual one can't diverge. Every run is idempotent: rows that already match
+path and the manual one can't diverge. The cadence: `schedule` weekly (Tue 6:00),
+`results` every 15 minutes inside the game windows plus a daily 6:30 backstop, and
+four waking-hours `results` runs (8:00/12:00/16:00/20:00) that keep the live week's
+lines at most 4h stale while games are still open. Every run is idempotent: rows that already match
 are left alone, and re-running after a failure is always safe. Failures exit non-zero
 and alert. The alerter can post to Matrix, but no token is configured yet, so today a
 failure goes to stderr and cron mails it to the local user.
