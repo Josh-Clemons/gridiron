@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { memberPicksQuery } from '../api/queries';
 import { errorMessage } from './AuthLayout';
 import { CorrectionHistory } from './CorrectionHistory';
+import { CurrentPicks } from './CurrentPicks';
 
 const SLOTS: readonly Slot[] = ['win', 'place', 'show'];
 
@@ -199,6 +200,15 @@ export function CommissionerCorrection({
                 ))}
               </TextField>
             </Stack>
+            {targetId !== undefined && season !== undefined && (
+              <CurrentPicks
+                picks={memberPicks.data?.picks}
+                teams={teams}
+                selectedSlot={slot}
+                loading={memberPicks.isPending}
+                error={memberPicks.isError ? memberPicks.error : undefined}
+              />
+            )}
             <TextField
               select
               label="Team"
