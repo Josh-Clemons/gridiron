@@ -22,7 +22,9 @@ export interface ReminderTarget {
  * excluded too: their picks are frozen, so a "finish your picks" email for one is a
  * link to a door that no longer opens. Reminded members are excluded by the
  * `pick_reminders` left join: a reminder is one per member per week, and the row is
- * what guarantees that even a job firing every quarter hour sends it once.
+ * what guarantees that even a job firing every quarter hour sends it once. Members
+ * who turned reminders off in Settings are excluded by the `users` flag — one switch
+ * per account, honoured across every league they're in.
  */
 export async function membersNeedingReminder(
   deps: Deps,
@@ -60,6 +62,7 @@ export async function membersNeedingReminder(
     )
     .where(
       and(
+        eq(users.remindersEnabled, true),
         isNull(leagueMembers.removedAt),
         isNull(leagues.archivedAt),
         isNull(leagues.deletedAt),

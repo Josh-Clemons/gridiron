@@ -206,6 +206,8 @@ A signed-in player has a **settings** page (`/settings`) for their own account: 
 the display name (the default roster label for leagues joined from now on — an
 existing league's label stays the commissioner's) and email, and change the password
 with the current one as proof. Changing the password evicts every other session.
+The **Pick reminders** switch turns the weekly reminder email on or off for every
+league at once (`PUT /auth/me/reminders`).
 
 The dev server proxies `/api` to the API with the prefix stripped, which is the same
 shape Caddy serves in production — so the session cookie is first-party in both, and
@@ -253,7 +255,11 @@ member who hasn't finished their three picks. Thursday and Monday games are deli
 not a trigger: the league picks against the Sunday slate, when the majority of games
 play. One email per member per week is a database invariant (`pick_reminders`), so a
 member is never nagged twice no matter how often the job runs. Spreadsheet players
-with no account yet have no address to reach and are simply skipped.
+with no account yet have no address to reach and are simply skipped. Members can
+unsubscribe: the **Pick reminders** switch in Settings flips an account-level flag
+(`users.reminders_enabled`, default on) that the target query honours across every
+league, and each email's footer links back to Settings. Re-enabling mid-week gets
+you the reminder again if you're still behind and haven't been sent one.
 
 Nothing incrementally mutates a score. Standings are derived from `games` and `picks` on
 read, so **writing a result _is_ the rescore**, and a result ESPN later corrects simply

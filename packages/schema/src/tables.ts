@@ -152,6 +152,12 @@ export const users = pgTable(
     isAdmin: boolean('is_admin').notNull().default(false),
     /** Whether the signed-in player has finished the first-visit guided tour. */
     hasSeenTour: boolean('has_seen_tour').notNull().default(false),
+    /**
+     * Whether the weekly "finish your picks" reminder email is wanted. Account-level,
+     * not per-league: someone who unsubscribes means it everywhere. Default true —
+     * existing members keep the reminders they already get.
+     */
+    remindersEnabled: boolean('reminders_enabled').notNull().default(true),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

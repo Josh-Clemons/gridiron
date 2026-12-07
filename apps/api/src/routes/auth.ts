@@ -4,6 +4,7 @@ import {
   forgotPasswordRequestSchema,
   loginRequestSchema,
   registerRequestSchema,
+  remindersEnabledRequestSchema,
   resetPasswordRequestSchema,
   tourSeenRequestSchema,
   updateProfileRequestSchema,
@@ -41,6 +42,7 @@ function toUser(user: SessionUser): User {
     displayName: user.displayName,
     isAdmin: user.isAdmin,
     hasSeenTour: user.hasSeenTour,
+    remindersEnabled: user.remindersEnabled,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -149,6 +151,27 @@ export function authRoutes(deps: Deps) {
       .returning();
     const updated = rows[0];
     if (updated === undefined) throw new Error('tour flag matched no user');
+    return c.json({ user: toUser(updated) });
+  });
+
+  /**
+   * Turn the weekly "finish your picks" reminder email on or off.
+   *
+   * One flag per account, not per league — the reminder job filters on it before
+   * choosing targets, so opting out silences every league at once. The email's footer
+   * points here (via Settings) rather than carrying an unsubscribe token: a plain link
+   * keeps writes behind the session, so a forwarded email can't opt anyone out.
+   */
+  app.put('/auth/me/reminders', requireAuth(deps), async (c) => {
+    const user = c.get('user');
+    const body = await readJson(c, remindersEnabledRequestSchema);
+    const rows = await deps.db
+      .update(users)
+      .set({ remindersEnabled: body.enabled, updatedAt: deps.now() })
+      .where(eq(users.id, user.id))
+      .returning();
+    const updated = rows[0];
+    if (updated === undefined) throw new Error('reminders flag matched no user');
     return c.json({ user: toUser(updated) });
   });
 

@@ -463,3 +463,38 @@ describe('guided tour flag', () => {
     expect((await anonymous.put('/auth/me/tour', { seen: true })).status).toBe(401);
   });
 });
+
+describe('reminders flag', () => {
+  it('defaults on, turns off, reflects in the session, and turns back on', async () => {
+    const client = await signUp(harness.app, 'reminders@example.com');
+
+    // A fresh account gets reminders — opting out is the explicit act.
+    const before = await client.get<{ user: { remindersEnabled: boolean } }>('/auth/me');
+    expect(before.body.user.remindersEnabled).toBe(true);
+
+    const off = await client.put<{ user: { remindersEnabled: boolean } }>('/auth/me/reminders', {
+      enabled: false,
+    });
+    expect(off.status).toBe(200);
+    expect(off.body.user.remindersEnabled).toBe(false);
+
+    const after = await client.get<{ user: { remindersEnabled: boolean } }>('/auth/me');
+    expect(after.body.user.remindersEnabled).toBe(false);
+
+    const on = await client.put<{ user: { remindersEnabled: boolean } }>('/auth/me/reminders', {
+      enabled: true,
+    });
+    expect(on.status).toBe(200);
+    expect(on.body.user.remindersEnabled).toBe(true);
+  });
+
+  it('refuses a body without the flag, and a request without a session', async () => {
+    const client = await signUp(harness.app, 'reminders2@example.com');
+
+    const invalid = await client.put('/auth/me/reminders', {});
+    expect(invalid.status).toBe(400);
+
+    const anonymous = new ApiClient(harness.app);
+    expect((await anonymous.put('/auth/me/reminders', { enabled: false })).status).toBe(401);
+  });
+});

@@ -14,6 +14,7 @@ export interface SessionUser {
   readonly displayName: string;
   readonly isAdmin: boolean;
   readonly hasSeenTour: boolean;
+  readonly remindersEnabled: boolean;
   readonly createdAt: Date;
 }
 
@@ -61,6 +62,7 @@ export async function findSession(deps: Deps, token: string): Promise<ActiveSess
       displayName: users.displayName,
       isAdmin: users.isAdmin,
       hasSeenTour: users.hasSeenTour,
+      remindersEnabled: users.remindersEnabled,
       createdAt: users.createdAt,
     })
     .from(sessions)
@@ -85,6 +87,7 @@ export async function findSession(deps: Deps, token: string): Promise<ActiveSess
       displayName: row.displayName,
       isAdmin: row.isAdmin,
       hasSeenTour: row.hasSeenTour,
+      remindersEnabled: row.remindersEnabled,
       createdAt: row.createdAt,
     },
   };

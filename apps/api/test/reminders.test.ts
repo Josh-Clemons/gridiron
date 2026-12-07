@@ -136,6 +136,52 @@ describe('pick reminders', () => {
     expect(harness.mailer.sent).toHaveLength(0);
   });
 
+  it('never emails a member who turned reminders off, in any league', async () => {
+    const { guest } = await leagueWithTwoAccounts();
+    // The guest joins a second league too: one account-level switch must silence both.
+    const second = await guest.post<{ id: number }>('/leagues', { name: 'Second Pool' });
+    expect(second.status).toBe(201);
+    expect(
+      (
+        await guest.put<{ user: { remindersEnabled: boolean } }>('/auth/me/reminders', {
+          enabled: false,
+        })
+      ).body.user.remindersEnabled,
+    ).toBe(false);
+    harness.setNow(ELEVEN);
+
+    const result = await runReminders(harness.deps);
+
+    // Only the owner, once — the guest is behind in two leagues and hears about neither.
+    expect(result.sent).toBe(1);
+    expect(harness.mailer.lastTo('owner@example.com')).toBeDefined();
+    expect(harness.mailer.lastTo('guest@example.com')).toBeUndefined();
+  });
+
+  it('reminds again after the member turns reminders back on', async () => {
+    const { guest } = await leagueWithTwoAccounts();
+    await guest.put('/auth/me/reminders', { enabled: false });
+    harness.setNow(ELEVEN);
+    await runReminders(harness.deps);
+    expect(harness.mailer.lastTo('guest@example.com')).toBeUndefined();
+
+    // Back on mid-week, still behind, never reminded: the next run picks them up.
+    // The owner was already reminded by the first run, so only the guest is sent.
+    await guest.put('/auth/me/reminders', { enabled: true });
+    const result = await runReminders(harness.deps);
+    expect(result.sent).toBe(1);
+    expect(harness.mailer.lastTo('guest@example.com')).toBeDefined();
+  });
+
+  it('points the email footer at Settings for unsubscribing', async () => {
+    await leagueWithTwoAccounts();
+    harness.setNow(ELEVEN);
+    await runReminders(harness.deps);
+
+    const mail = harness.mailer.lastTo('owner@example.com');
+    expect(mail?.text).toContain('/settings');
+  });
+
   it('never emails members of a deleted league', async () => {
     const { owner, leagueId } = await leagueWithTwoAccounts();
     expect((await owner.delete(`/leagues/${String(leagueId)}/admin`)).status).toBe(200);

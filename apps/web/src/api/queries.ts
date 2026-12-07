@@ -316,6 +316,17 @@ export const setTourSeen = (seen: boolean): Promise<User> =>
     (data) => data.user,
   );
 
+/**
+ * Turn the weekly "finish your picks" reminder email on or off, for every league at
+ * once. Answers with the updated user.
+ */
+export const setRemindersEnabled = (enabled: boolean): Promise<User> =>
+  request('/auth/me/reminders', {
+    method: 'PUT',
+    body: { enabled },
+    schema: meResponseSchema,
+  }).then((data) => data.user);
+
 export const createLeague = (body: CreateLeagueRequest): Promise<League> =>
   request('/leagues', { method: 'POST', body, schema: leagueSchema });
 

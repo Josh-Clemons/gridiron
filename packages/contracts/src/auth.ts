@@ -68,6 +68,12 @@ export const changePasswordRequestSchema = z.object({
  */
 export const tourSeenRequestSchema = z.object({ seen: z.boolean() });
 
+/**
+ * Turn the weekly "finish your picks" reminder email on or off, from Settings or the
+ * link in the email's footer. One flag per account, applied to every league.
+ */
+export const remindersEnabledRequestSchema = z.object({ enabled: z.boolean() });
+
 /** The authenticated user. Deliberately no password hash, and no other user's email. */
 export const userSchema = z.object({
   id: idSchema,
@@ -76,6 +82,8 @@ export const userSchema = z.object({
   isAdmin: z.boolean(),
   /** Whether the signed-in player has finished the first-visit guided tour. */
   hasSeenTour: z.boolean(),
+  /** Whether the weekly "finish your picks" reminder email is wanted. */
+  remindersEnabled: z.boolean(),
   createdAt: instantSchema,
 });
 

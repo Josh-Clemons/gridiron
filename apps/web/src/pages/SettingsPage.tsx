@@ -2,13 +2,21 @@ import { MIN_PASSWORD_LENGTH, type User } from '@gridiron/contracts';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Paper from '@mui/material/Paper';
+import Switch from '@mui/material/Switch';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { changePassword, sessionQuery, setTourSeen, updateProfile } from '../api/queries';
+import {
+  changePassword,
+  sessionQuery,
+  setRemindersEnabled,
+  setTourSeen,
+  updateProfile,
+} from '../api/queries';
 import { errorMessage, fieldErrors } from '../components/AuthLayout';
 import { useToast } from '../components/Toast';
 import { guidedTourEnabled } from '../lib/tour';
@@ -27,6 +35,7 @@ export function SettingsPage({ user }: { user: User }) {
         <Typography variant="h2">Settings</Typography>
         <ProfileForm user={user} />
         <PasswordForm />
+        <RemindersForm user={user} />
         {guidedTourEnabled && <TourForm />}
       </Stack>
     </Container>
@@ -104,6 +113,55 @@ function ProfileForm({ user }: { user: User }) {
             </Button>
           </Stack>
         </form>
+      </Stack>
+    </Paper>
+  );
+}
+
+/**
+ * The weekly "finish your picks" reminder email, on or off for every league at once.
+ *
+ * The switch saves immediately — there is nothing else on this card to save it with —
+ * and the footer of every reminder email links back here.
+ */
+function RemindersForm({ user }: { user: User }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
+  const toggle = useMutation({
+    mutationFn: (enabled: boolean) => setRemindersEnabled(enabled),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(sessionQuery().queryKey, updated);
+      toast.show(updated.remindersEnabled ? 'reminders on' : 'reminders off', 'success');
+    },
+    onError: (error) => {
+      toast.show(errorMessage(error), 'error');
+    },
+  });
+
+  return (
+    <Paper elevation={0} variant="outlined" sx={{ p: { xs: 2.5, sm: 3 } }}>
+      <Stack spacing={2}>
+        <div>
+          <Typography variant="h3">Pick reminders</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            An email about an hour before Sunday kickoff if your three picks aren&apos;t finished —
+            at most one per league per week. Turning this off applies to every league you&apos;re
+            in.
+          </Typography>
+        </div>
+        <FormControlLabel
+          control={
+            <Switch
+              checked={user.remindersEnabled}
+              disabled={toggle.isPending}
+              onChange={(event) => {
+                toggle.mutate(event.target.checked);
+              }}
+            />
+          }
+          label="Email me a reminder when my picks are incomplete"
+        />
       </Stack>
     </Paper>
   );

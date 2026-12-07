@@ -78,6 +78,8 @@ export async function runReminders(deps: Deps): Promise<ReminderResult> {
           '',
           `Pick them now: ${deps.config.appUrl}/leagues/${String(target.leagueId)}`,
           '',
+          `Don't want these? Turn reminders off in Settings: ${deps.config.appUrl}/settings`,
+          '',
           '— Grid Iron Picks',
         ].join('\n'),
       });
