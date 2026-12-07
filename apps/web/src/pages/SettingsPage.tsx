@@ -8,7 +8,7 @@ import Switch from '@mui/material/Switch';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   changePassword,
@@ -127,6 +127,11 @@ function ProfileForm({ user }: { user: User }) {
 function RemindersForm({ user }: { user: User }) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  // The route-context user is a beforeLoad snapshot, not a live view of the
+  // cache — read the session query so the switch tracks the mutation without
+  // a page reload. The prop is only a fallback for the (guarded) null case.
+  const { data: session } = useSuspenseQuery(sessionQuery());
+  const remindersEnabled = (session ?? user).remindersEnabled;
 
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => setRemindersEnabled(enabled),
@@ -153,7 +158,7 @@ function RemindersForm({ user }: { user: User }) {
         <FormControlLabel
           control={
             <Switch
-              checked={user.remindersEnabled}
+              checked={remindersEnabled}
               disabled={toggle.isPending}
               onChange={(event) => {
                 toggle.mutate(event.target.checked);
