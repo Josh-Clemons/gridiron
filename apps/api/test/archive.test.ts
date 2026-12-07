@@ -37,7 +37,13 @@ interface ChampionsBody {
 }
 
 interface SeasonsBody {
-  seasons: { year: number; weekCount: number; hasGames: boolean; hasPicks: boolean }[];
+  seasons: {
+    year: number;
+    weekCount: number;
+    hasGames: boolean;
+    hasPicks: boolean;
+    currentWeek: number;
+  }[];
 }
 
 interface HistoryBody {
@@ -211,11 +217,18 @@ describe('seasons', () => {
     const response = await owner.get<SeasonsBody>(`/leagues/${String(leagueId)}/seasons`);
 
     expect(response.body.seasons.map((season) => season.year)).toEqual([2026, 2020]);
-    expect(response.body.seasons[0]).toMatchObject({ hasGames: true, hasPicks: false });
+    // The only scheduled game (week 1, still upcoming) makes week 1 the live week.
+    expect(response.body.seasons[0]).toMatchObject({
+      hasGames: true,
+      hasPicks: false,
+      currentWeek: 1,
+    });
+    // No schedule at all: the live week falls back to 1.
     expect(response.body.seasons[1]).toMatchObject({
       hasGames: false,
       hasPicks: true,
       weekCount: 17,
+      currentWeek: 1,
     });
   });
 

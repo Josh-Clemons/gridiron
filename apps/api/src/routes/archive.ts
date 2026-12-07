@@ -7,7 +7,7 @@ import {
 import { Hono } from 'hono';
 import { listChampions } from '../data/champions';
 import { requireMembership } from '../data/leagues';
-import { listSeasons, resolveSeason } from '../data/seasons';
+import { currentWeek, listSeasons, resolveSeason } from '../data/seasons';
 import type { Deps } from '../deps';
 import { buildChampions } from '../domain/champions';
 import { buildSeasonHistory } from '../domain/history';
@@ -35,13 +35,16 @@ export function archiveRoutes(deps: Deps) {
 
     const rows = await listSeasons(deps, leagueId);
     const response: Seasons = {
-      seasons: rows.map((row) => ({
-        id: row.id,
-        year: row.year,
-        weekCount: row.weekCount,
-        hasGames: row.hasGames,
-        hasPicks: row.hasPicks,
-      })),
+      seasons: await Promise.all(
+        rows.map(async (row) => ({
+          id: row.id,
+          year: row.year,
+          weekCount: row.weekCount,
+          hasGames: row.hasGames,
+          hasPicks: row.hasPicks,
+          currentWeek: await currentWeek(deps, row),
+        })),
+      ),
     };
     return c.json(response);
   });

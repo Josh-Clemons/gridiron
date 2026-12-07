@@ -13,6 +13,12 @@ import { seasonSchema } from './picks';
 export const seasonSummarySchema = seasonSchema.extend({
   hasGames: z.boolean(),
   hasPicks: z.boolean(),
+  /**
+   * The live week — the earliest with a game still to finish, clamped to the season.
+   * The same value the board calls `openWeek`, offered here so week pickers (the
+   * correction form) can default to it without fetching a board.
+   */
+  currentWeek: weekSchema,
 });
 
 export const seasonsSchema = z.object({

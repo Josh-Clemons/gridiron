@@ -122,7 +122,10 @@ vi.mock('../src/api/queries', () => ({
   }),
 }));
 
-function renderCorrection() {
+function renderCorrection({
+  selectMember = true,
+  currentWeek = 1,
+}: { selectMember?: boolean; currentWeek?: number } = {}) {
   const onCorrect = vi
     .fn<
       (memberId: number, week: number, picks: readonly WeekPick[], reason: string) => Promise<void>
@@ -137,7 +140,7 @@ function renderCorrection() {
           leagueId={1}
           members={[MEMBER]}
           teams={TEAMS}
-          seasons={[{ year: 2026, weekCount: 18 }]}
+          seasons={[{ year: 2026, weekCount: 18, currentWeek }]}
           season={2026}
           corrections={[]}
           correctionsLoading={false}
@@ -149,12 +152,38 @@ function renderCorrection() {
     </QueryClientProvider>,
   );
 
-  return { onCorrect, user: userEvent.setup() };
+  const user = userEvent.setup();
+  const ready = (async () => {
+    if (selectMember) {
+      await user.click(screen.getByRole('combobox', { name: 'Member' }));
+      await user.click(await screen.findByRole('option', { name: 'Player' }));
+    }
+    return { onCorrect, user };
+  })();
+
+  return { onCorrect, user, ready };
 }
 
 describe('CommissionerCorrection', () => {
+  it('shows nothing to correct until a member is deliberately chosen', async () => {
+    const { ready } = renderCorrection({ selectMember: false });
+    await ready;
+
+    expect(screen.getByText('Choose a member to see and correct their week.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Win slot' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save corrections' })).toBeDisabled();
+  });
+
+  it('defaults the week to the season’s current week', async () => {
+    const { ready } = renderCorrection({ selectMember: false, currentWeek: 5 });
+    await ready;
+
+    expect(screen.getByRole('combobox', { name: 'Week' })).toHaveTextContent('Week 5');
+  });
+
   it('keeps every slot editable after kickoff — corrections bypass the lock', async () => {
-    renderCorrection();
+    const { ready } = renderCorrection();
+    await ready;
 
     expect(await screen.findByRole('button', { name: 'Win slot' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Place slot' })).toBeInTheDocument();
@@ -164,7 +193,7 @@ describe('CommissionerCorrection', () => {
   });
 
   it('stages an edit, requires a reason, and saves the whole change at once', async () => {
-    const { user, onCorrect } = renderCorrection();
+    const { user, onCorrect } = await renderCorrection().ready;
 
     await user.click(await screen.findByRole('button', { name: 'Show slot' }));
     // Every game is final, yet SEA is selectable — the lock is bypassed, not the rules.
@@ -191,7 +220,7 @@ describe('CommissionerCorrection', () => {
   });
 
   it('walks a Win↔Place swap through staged edits, validating against the staged state', async () => {
-    const { user, onCorrect } = renderCorrection();
+    const { user, onCorrect } = await renderCorrection().ready;
 
     // Clear Place first: KC is greyed out at Win while Place still holds it.
     await user.click(await screen.findByRole('button', { name: 'Place slot' }));
@@ -227,7 +256,7 @@ describe('CommissionerCorrection', () => {
   });
 
   it('still enforces once-per-slot-per-season with the rule’s own wording', async () => {
-    const { user } = renderCorrection();
+    const { user } = await renderCorrection().ready;
 
     await user.click(await screen.findByRole('button', { name: 'Win slot' }));
 
@@ -236,7 +265,7 @@ describe('CommissionerCorrection', () => {
   });
 
   it('discards staged edits without calling the API', async () => {
-    const { user, onCorrect } = renderCorrection();
+    const { user, onCorrect } = await renderCorrection().ready;
 
     await user.click(await screen.findByRole('button', { name: 'Show slot' }));
     await user.click(screen.getByRole('button', { name: /Seattle Seahawks/u }));
@@ -250,7 +279,7 @@ describe('CommissionerCorrection', () => {
   });
 
   it('undoes a single staged slot and drops it from the save', async () => {
-    const { user, onCorrect } = renderCorrection();
+    const { user, onCorrect } = await renderCorrection().ready;
 
     await user.click(await screen.findByRole('button', { name: 'Show slot' }));
     await user.click(screen.getByRole('button', { name: /Seattle Seahawks/u }));

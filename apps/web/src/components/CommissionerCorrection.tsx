@@ -56,7 +56,7 @@ export function CommissionerCorrection({
   readonly leagueId: number;
   readonly members: readonly AdminMember[];
   readonly teams: readonly Team[];
-  readonly seasons: readonly { year: number; weekCount: number }[];
+  readonly seasons: readonly { year: number; weekCount: number; currentWeek: number }[];
   readonly season: number | undefined;
   readonly corrections: readonly Correction[];
   readonly correctionsLoading: boolean;
@@ -70,7 +70,7 @@ export function CommissionerCorrection({
   ) => Promise<void>;
 }) {
   const [memberId, setMemberId] = useState<number | ''>('');
-  const [week, setWeek] = useState(1);
+  const [week, setWeek] = useState<number | undefined>(undefined);
   const [openSlot, setOpenSlot] = useState<Slot | undefined>();
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -84,9 +84,13 @@ export function CommissionerCorrection({
    */
   const [staged, setStaged] = useState<Partial<Record<Slot, string | null>>>({});
 
-  const weekCount = seasons.find((entry) => entry.year === season)?.weekCount ?? 18;
-  const targetId = memberId === '' ? members[0]?.id : memberId;
-  const targetWeek = Math.min(week, weekCount);
+  const seasonEntry = seasons.find((entry) => entry.year === season);
+  const weekCount = seasonEntry?.weekCount ?? 18;
+  // No fallback member on purpose: the commissioner must choose who they are
+  // correcting, so a stray save can never land on whoever happened to sort first.
+  const targetId = memberId === '' ? undefined : memberId;
+  // Default to the season's live week; an explicit choice wins until the target changes.
+  const targetWeek = Math.min(week ?? seasonEntry?.currentWeek ?? 1, weekCount);
 
   const memberPicks = useQuery({
     ...memberPicksQuery(leagueId, season, targetId ?? 0, targetWeek),
@@ -264,6 +268,9 @@ export function CommissionerCorrection({
                 fullWidth
                 disabled={members.length === 0}
               >
+                <MenuItem value="" disabled>
+                  Choose a member…
+                </MenuItem>
                 {members.map((member) => (
                   <MenuItem key={member.id} value={member.id}>
                     {member.displayName}
@@ -290,7 +297,9 @@ export function CommissionerCorrection({
             {memberPicks.isError && (
               <Alert severity="error">{errorMessage(memberPicks.error)}</Alert>
             )}
-            {memberPicks.isPending ? (
+            {targetId === undefined ? (
+              <Alert severity="info">Choose a member to see and correct their week.</Alert>
+            ) : memberPicks.isPending ? (
               <Box display="flex" justifyContent="center" py={3}>
                 <CircularProgress size={24} />
               </Box>
