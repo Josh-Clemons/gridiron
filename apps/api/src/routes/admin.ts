@@ -1,9 +1,8 @@
 import {
-  correctPickRequestSchema,
+  correctWeekRequestSchema,
   idSchema,
   mergeMemberRequestSchema,
   renameMemberRequestSchema,
-  pickPathSchema,
   seasonQuerySchema,
   seasonYearSchema,
   setCommissionerEmailRequestSchema,
@@ -21,7 +20,7 @@ import {
 import { requireManagedMember } from '../data/members';
 import { assertWeekInSeason, resolveSeason } from '../data/seasons';
 import type { Deps } from '../deps';
-import { correctPick, getMemberPicks, listCorrectionLog } from '../domain/corrections';
+import { correctWeek, getMemberPicks, listCorrectionLog } from '../domain/corrections';
 import { exportLeagueWorkbook } from '../domain/export';
 import {
   archiveLeague,
@@ -52,9 +51,6 @@ import { requireAuth } from '../http/middleware';
 import { readJson, readParams, readQuery, readUploadedFile } from '../http/validate';
 import { leagueParamSchema } from './leagues';
 
-const memberPickParamsSchema = leagueParamSchema
-  .extend({ memberId: z.coerce.number().pipe(idSchema) })
-  .extend(pickPathSchema.shape);
 const memberWeekParamsSchema = leagueParamSchema.extend({
   memberId: z.coerce.number().pipe(idSchema),
   week: z.coerce.number().pipe(weekSchema),
@@ -260,10 +256,10 @@ export function adminRoutes(deps: Deps) {
   });
 
   /**
-   * Read a member's current picks for a week.
+   * Read a member's week — picks, games and season usage.
    *
-   * This is the owner's way to see a slot before correcting it: the correction form
-   * prefills its team picker from here. Regular members cannot reach it.
+   * This is the owner's way to see the week before correcting it: the correction form
+   * builds its team picker from here. Regular members cannot reach it.
    */
   app.get('/leagues/:leagueId/admin/members/:memberId/picks/:week', async (c) => {
     const { leagueId, memberId, week } = readParams(c, memberWeekParamsSchema);
@@ -278,15 +274,16 @@ export function adminRoutes(deps: Deps) {
   });
 
   /**
-   * Correct one slot of any member's week.
+   * Correct any member's week — up to all three slots in one atomic act.
    *
-   * `teamId: null` clears the slot — how a pick that should score 0 is made explicit
-   * rather than merely absent. A reason is required and becomes part of the log.
+   * Each listed slot carries its final value; `teamId: null` clears it — how a pick
+   * that should score 0 is made explicit rather than merely absent. One reason is
+   * required and becomes part of every changed slot's log row.
    */
-  app.put('/leagues/:leagueId/admin/members/:memberId/picks/:week/:slot', async (c) => {
-    const { leagueId, memberId, week, slot } = readParams(c, memberPickParamsSchema);
+  app.put('/leagues/:leagueId/admin/members/:memberId/picks/:week', async (c) => {
+    const { leagueId, memberId, week } = readParams(c, memberWeekParamsSchema);
     const query = readQuery(c, seasonQuerySchema);
-    const body = await readJson(c, correctPickRequestSchema);
+    const body = await readJson(c, correctWeekRequestSchema);
 
     const membership = requireOwner(await requireMembership(deps, leagueId, c.get('user').id));
     const target = await requireMember(deps, leagueId, memberId);
@@ -294,7 +291,7 @@ export function adminRoutes(deps: Deps) {
     assertWeekInSeason(season, week);
 
     return c.json(
-      await correctPick(deps, membership, target, season, week, slot, body.teamId, body.reason),
+      await correctWeek(deps, membership, target, season, week, body.picks, body.reason),
     );
   });
 

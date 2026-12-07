@@ -9,7 +9,7 @@ import {
   teamCodeSchema,
   weekSchema,
 } from './common';
-import { pickSchema, seasonSchema, weekScoreSchema } from './picks';
+import { gameSchema, pickSchema, seasonSchema, teamUsageSchema, weekScoreSchema } from './picks';
 import { inviteCodeSchema, leagueNameSchema } from './leagues';
 
 /**
@@ -21,10 +21,21 @@ import { inviteCodeSchema, leagueNameSchema } from './leagues';
  * schemas here describe that act.
  */
 
-/** Correcting one slot of any member's week. */
-export const correctPickRequestSchema = z.object({
-  /** The team to write, or `null` to clear the slot — a pick that should score 0. */
-  teamId: teamCodeSchema.nullable(),
+/**
+ * Correcting any member's week — up to all three slots in one act.
+ *
+ * The listed slots carry their *final* values (`null` clears); unlisted slots are
+ * untouched. Validation judges the end state, so a Win↔Place swap — impossible as a
+ * sequence of single-slot writes — is just an ordinary correction.
+ */
+export const correctWeekRequestSchema = z.object({
+  picks: z
+    .array(z.object({ slot: slotSchema, teamId: teamCodeSchema.nullable() }))
+    .min(1)
+    .max(3)
+    .refine((picks) => new Set(picks.map((pick) => pick.slot)).size === picks.length, {
+      message: 'each slot may appear at most once',
+    }),
   /** Why. Required and never edited after; the audit trail is the point of the feature. */
   reason: z.string().trim().min(3).max(500),
 });
@@ -48,13 +59,14 @@ export const correctionSchema = z.object({
   createdAt: instantSchema,
 });
 
-/** The result of a correction. */
-export const correctPickResponseSchema = z.object({
-  /** The corrected member's pick, as the board would show it. Absent when cleared. */
-  pick: pickSchema.optional(),
+/** The result of a whole-week correction. */
+export const correctWeekResponseSchema = z.object({
+  /** The member's picks for the week after the correction, as the board would show them. */
+  picks: z.array(pickSchema),
   /** The corrected member's week score, so the caller need not refetch a board. */
   weekScore: weekScoreSchema,
-  correction: correctionSchema,
+  /** One audit row per changed slot, all sharing the request's reason. */
+  corrections: z.array(correctionSchema).min(1),
 });
 
 /** The correction log for a season, newest first. */
@@ -64,15 +76,21 @@ export const correctionsResponseSchema = z.object({
 });
 
 /**
- * A member's current picks for one week, as the owner sees them.
+ * A member's week as the owner sees it — everything the correction form needs to
+ * offer the same picker the player gets.
  *
- * The correction form uses this to prefill its team picker with whatever the slot
- * currently holds before a correction replaces or clears it.
+ * The games let the form list every team playing that week; the season-long usage
+ * lets it enforce once-per-slot-per-season (rule 6) client-side, exactly as `/usage`
+ * does for the player's own page. `now` anchors lock display to the server clock.
  */
 export const memberPicksResponseSchema = z.object({
   season: seasonSchema,
   week: weekSchema,
+  now: instantSchema,
+  games: z.array(gameSchema),
   picks: z.array(pickSchema),
+  /** The member's used teams per slot for the whole season, oldest week first. */
+  usage: teamUsageSchema.shape.slots,
 });
 
 /** The owner-facing view of one active or removed roster slot. */
@@ -144,9 +162,9 @@ export const setCommissionerEmailRequestSchema = z.object({
   email: emailSchema.nullable(),
 });
 
-export type CorrectPickRequest = z.infer<typeof correctPickRequestSchema>;
+export type CorrectWeekRequest = z.infer<typeof correctWeekRequestSchema>;
 export type Correction = z.infer<typeof correctionSchema>;
-export type CorrectPickResponse = z.infer<typeof correctPickResponseSchema>;
+export type CorrectWeekResponse = z.infer<typeof correctWeekResponseSchema>;
 export type CorrectionsResponse = z.infer<typeof correctionsResponseSchema>;
 export type MemberPicks = z.infer<typeof memberPicksResponseSchema>;
 export type AdminMember = z.infer<typeof adminMemberSchema>;

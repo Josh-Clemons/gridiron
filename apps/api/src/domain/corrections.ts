@@ -1,11 +1,11 @@
 import type {
-  CorrectPickResponse,
+  CorrectWeekResponse,
   Correction,
   CorrectionsResponse,
   MemberPicks,
 } from '@gridiron/contracts';
 import { toWireRejection } from '@gridiron/contracts';
-import { validatePick, type Slot } from '@gridiron/rules';
+import { validateWeek, type WeekPick } from '@gridiron/rules';
 import { listCorrections, recordCorrection, type CorrectionRow } from '../data/corrections';
 import { isCommissioner } from '../data/leagues';
 import type { MemberRow, Membership } from '../data/leagues';
@@ -18,11 +18,13 @@ import {
 } from '../data/picks';
 import type { SeasonRow } from '../data/seasons';
 import type { Deps } from '../deps';
-import { badRequest, forbidden, notFound, pickRejected } from '../http/errors';
-import { toWirePicks, toWireWeekScore } from './board';
+import { badRequest, forbidden, pickRejected } from '../http/errors';
+import { toWireGame, toWirePicks, toWireWeekScore } from './board';
+import { usageSlots } from './picks';
 
 /**
- * Correct one slot of any member's week — the commissioner's override.
+ * Correct any member's week — up to all three slots in one act, the commissioner's
+ * override.
  *
  * Rule 10 (a postponed game may be substituted) and every importer rejection or
  * conflict eventually lands here. What makes this different from `putPick`:
@@ -32,22 +34,27 @@ import { toWirePicks, toWireWeekScore } from './board';
  *   function cannot be called without it;
  * - it ignores the kickoff lock, which is the entire point: corrections happen after
  *   games have started, been postponed, or been mis-transcribed;
- * - it enforces every *other* rule through the same `validatePick` as always. A
- *   correction that breaks the season-reuse rule or takes both sides of one game is
- *   not a correction, it is a new mistake;
- * - the pick write and its audit row go in one transaction. A pick changed with no
- *   record of why is worse than either half alone.
+ * - it enforces every *other* rule through the same engine as always, via
+ *   `validateWeek` judging the **final state** of the week. A Win↔Place swap has no
+ *   legal slot-by-slot path but a perfectly legal end state; a correction that breaks
+ *   the season-reuse rule or takes both sides of one game is not a correction, it is
+ *   a new mistake;
+ * - every changed slot's write and its audit row go in one transaction. A pick
+ *   changed with no record of why is worse than either half alone, and half a
+ *   correction applied is worse still.
+ *
+ * Slots whose proposed value equals what they already hold are skipped: nothing
+ * changes, so nothing is logged. A request that changes nothing is refused.
  */
-export async function correctPick(
+export async function correctWeek(
   deps: Deps,
   actor: Membership,
   target: MemberRow,
   season: SeasonRow,
   week: number,
-  slot: Slot,
-  teamCode: string | null,
+  picks: readonly WeekPick[],
   reason: string,
-): Promise<CorrectPickResponse> {
+): Promise<CorrectWeekResponse> {
   if (!isCommissioner(actor)) throw forbidden('only the owner can do that');
   if (actor.archivedAt !== null) throw forbidden('this league is archived');
 
@@ -56,111 +63,132 @@ export async function correctPick(
     loadGames(deps, season.id, week),
     loadMemberPicks(deps, target.id, season.id),
   ]);
-
-  const existing = seasonPicks.find((pick) => pick.week === week && pick.slot === slot);
-  const fromCode = existing?.teamId ?? null;
-  const fromId = existing === undefined ? null : (catalog.resolve(existing.teamId)?.id ?? null);
   const now = deps.now();
 
-  let toCode: string | null = null;
-  let toId: number | null = null;
-  if (teamCode !== null) {
-    const team = catalog.resolve(teamCode);
-    if (team === undefined) throw badRequest('unknown team', { teamId: teamCode });
-    if (team.code === fromCode) throw badRequest('that slot already holds that team');
-    toCode = team.code;
-    toId = team.id;
+  interface Change {
+    readonly slot: WeekPick['slot'];
+    readonly fromCode: string | null;
+    readonly fromId: number | null;
+    readonly toCode: string | null;
+    readonly toId: number | null;
+  }
 
-    const result = validatePick({
-      seasonPicks,
-      games: weekGames,
-      week,
+  const changes: Change[] = [];
+  for (const { slot, teamId } of picks) {
+    const existing = seasonPicks.find((pick) => pick.week === week && pick.slot === slot);
+    const fromCode = existing?.teamId ?? null;
+
+    let toCode: string | null = null;
+    let toId: number | null = null;
+    if (teamId !== null) {
+      const team = catalog.resolve(teamId);
+      if (team === undefined) throw badRequest('unknown team', { teamId });
+      toCode = team.code;
+      toId = team.id;
+    }
+    if (toCode === fromCode) continue;
+
+    changes.push({
       slot,
-      teamId: toCode,
-      now,
-      ignoreLock: true,
+      fromCode,
+      fromId: existing === undefined ? null : (catalog.resolve(existing.teamId)?.id ?? null),
+      toCode,
+      toId,
     });
-    if (!result.ok) throw pickRejected(result.rejections.map(toWireRejection));
-  } else if (existing === undefined) {
-    // Clearing an empty slot is not an act: nothing changes, so nothing is logged.
-    throw notFound('no pick in that slot');
+  }
+  if (changes.length === 0)
+    throw badRequest('nothing to correct — every slot already holds that value');
+
+  const result = validateWeek({
+    seasonPicks,
+    games: weekGames,
+    week,
+    picks,
+    now,
+    ignoreLock: true,
+  });
+  if (!result.ok) {
+    throw pickRejected(result.rejections.map((entry) => toWireRejection(entry.rejection)));
   }
 
   const outcome = await deps.db.transaction(async (tx) => {
-    let updated: PickRow[];
-    let saved: PickRow | null = null;
+    let updated: PickRow[] = [...seasonPicks];
+    const audits: { readonly id: number; readonly createdAt: Date }[] = [];
 
-    if (toCode === null) {
-      await softDeletePick(tx, target.id, season.id, week, slot, now);
-      updated = seasonPicks.filter((pick) => !(pick.week === week && pick.slot === slot));
-    } else {
-      saved = await upsertPick(
-        tx,
-        catalog,
-        {
-          memberId: target.id,
+    for (const change of changes) {
+      let saved: PickRow | null = null;
+      if (change.toCode === null) {
+        await softDeletePick(tx, target.id, season.id, week, change.slot, now);
+      } else {
+        saved = await upsertPick(
+          tx,
+          catalog,
+          {
+            memberId: target.id,
+            seasonId: season.id,
+            week,
+            slot: change.slot,
+            teamCode: change.toCode,
+            source: 'correction',
+          },
+          now,
+        );
+      }
+      updated = [
+        ...updated.filter((pick) => !(pick.week === week && pick.slot === change.slot)),
+        ...(saved === null ? [] : [saved]),
+      ];
+
+      audits.push(
+        await recordCorrection(tx, {
+          leagueId: actor.leagueId,
+          actorMemberId: actor.memberId,
+          targetMemberId: target.id,
           seasonId: season.id,
           week,
-          slot,
-          teamCode: toCode,
-          source: 'correction',
-        },
-        now,
+          slot: change.slot,
+          fromTeamId: change.fromId,
+          toTeamId: change.toId,
+          reason,
+        }),
       );
-      updated = [
-        ...seasonPicks.filter((pick) => !(pick.week === week && pick.slot === slot)),
-        saved,
-      ];
     }
-
-    const audit = await recordCorrection(tx, {
-      leagueId: actor.leagueId,
-      actorMemberId: actor.memberId,
-      targetMemberId: target.id,
-      seasonId: season.id,
-      week,
-      slot,
-      fromTeamId: fromId,
-      toTeamId: toId,
-      reason,
-    });
-    return { updated, saved, audit };
+    return { updated, audits };
   });
 
-  const wirePick =
-    toCode === null
-      ? undefined
-      : toWirePicks(week, outcome.updated, weekGames, now).find((pick) => pick.slot === slot);
-
-  const correction: Correction = {
-    id: outcome.audit.id,
-    actorMemberId: actor.memberId,
-    actorName: actor.displayName,
-    targetMemberId: target.id,
-    targetName: target.displayName,
-    season: season.year,
-    week,
-    slot,
-    fromTeamId: fromCode,
-    toTeamId: toCode,
-    reason,
-    createdAt: outcome.audit.createdAt.toISOString(),
-  };
+  const corrections: Correction[] = outcome.audits.map((audit, index) => {
+    const change = changes[index];
+    if (change === undefined) throw new Error('audit row without a change');
+    return {
+      id: audit.id,
+      actorMemberId: actor.memberId,
+      actorName: actor.displayName,
+      targetMemberId: target.id,
+      targetName: target.displayName,
+      season: season.year,
+      week,
+      slot: change.slot,
+      fromTeamId: change.fromCode,
+      toTeamId: change.toCode,
+      reason,
+      createdAt: audit.createdAt.toISOString(),
+    };
+  });
 
   return {
-    ...(wirePick === undefined ? {} : { pick: wirePick }),
+    picks: toWirePicks(week, outcome.updated, weekGames, now),
     weekScore: toWireWeekScore(week, outcome.updated, weekGames),
-    correction,
+    corrections,
   };
 }
 
 /**
- * A member's current picks for one week, in the shape the correction form needs to
- * prefill its team picker.
+ * A member's week as the owner sees it — everything the correction form needs to
+ * offer the same picker the player gets.
  *
- * Owner-only and read-only. The route has already established ownership, and this
- * returns picks — never writes — so the form can show what a slot holds before a
- * correction replaces or clears it.
+ * Owner-only and read-only. Besides the current picks, this carries the week's
+ * games and the member's season-long slot usage, so the form can run the identical
+ * client-side legality checks (`availableTeamsFor`) that the player's page runs.
  */
 export async function getMemberPicks(
   deps: Deps,
@@ -171,6 +199,7 @@ export async function getMemberPicks(
 ): Promise<MemberPicks> {
   if (!isCommissioner(actor)) throw forbidden('only the owner can do that');
 
+  const catalog = await deps.teams();
   const now = deps.now();
   const [weekGames, seasonPicks] = await Promise.all([
     loadGames(deps, season.id, week),
@@ -180,7 +209,10 @@ export async function getMemberPicks(
   return {
     season: { id: season.id, year: season.year, weekCount: season.weekCount },
     week,
+    now: now.toISOString(),
+    games: weekGames.map((game) => toWireGame(game, now)),
     picks: toWirePicks(week, seasonPicks, weekGames, now),
+    usage: usageSlots(seasonPicks, catalog),
   };
 }
 

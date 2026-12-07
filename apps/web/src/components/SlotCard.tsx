@@ -21,6 +21,13 @@ export interface SlotCardProps {
   readonly now: Date;
   /** False once every team in this slot is spoken for or kicked off. */
   readonly canPick: boolean;
+  /**
+   * Corrections bypass the kickoff lock — that is their entire point. The card stays
+   * editable after kickoff and the lock icon steps aside.
+   */
+  readonly bypassLock?: boolean;
+  /** Marks a staged (unsaved) edit on the commissioner's correction form. */
+  readonly changed?: boolean;
   readonly onOpen: () => void;
 }
 
@@ -31,9 +38,20 @@ export interface SlotCardProps {
  * and what it has scored — because on a phone this card is often the whole screen. The
  * card is the button; there is no separate edit affordance to hunt for.
  */
-export function SlotCard({ slot, pick, game, team, now, canPick, onOpen }: SlotCardProps) {
+export function SlotCard({
+  slot,
+  pick,
+  game,
+  team,
+  now,
+  canPick,
+  bypassLock = false,
+  changed = false,
+  onOpen,
+}: SlotCardProps) {
   const locked =
-    pick?.locked === true || (game !== undefined && now.getTime() >= game.kickoff.getTime());
+    !bypassLock &&
+    (pick?.locked === true || (game !== undefined && now.getTime() >= game.kickoff.getTime()));
   const interactive = !locked && canPick;
 
   const body = (
@@ -48,6 +66,7 @@ export function SlotCard({ slot, pick, game, team, now, canPick, onOpen }: SlotC
         )}
       </Box>
 
+      {changed && <Chip label="Unsaved" size="small" color="warning" variant="outlined" />}
       {locked ? (
         <LockIcon color="disabled" titleAccess="Locked — this game has kicked off" />
       ) : (

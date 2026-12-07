@@ -60,10 +60,10 @@ describe('commissioner member management', () => {
       expect.objectContaining({ displayName: 'Renamed Player', claimed: true, removedAt: null }),
     );
 
-    await owner.put(
-      `/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1/win`,
-      { teamId: 'KC', reason: 'Preserve this pick while managing the roster.' },
-    );
+    await owner.put(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`, {
+      picks: [{ slot: 'win', teamId: 'KC' }],
+      reason: 'Preserve this pick while managing the roster.',
+    });
     const removed = await owner.delete<{
       member: { displayName: string; claimed: boolean; removedAt: string | null };
     }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}`);
@@ -286,89 +286,193 @@ describe('commissioner league delete', () => {
 });
 
 describe('commissioner pick corrections', () => {
+  const reason = 'The player texted the commissioner after the deadline.';
+
   it('writes a correction after kickoff and exposes the audit log', async () => {
     const { owner, leagueId, guestMemberId } = await setup();
+    harness.setNow(new Date('2026-09-14T12:00:00Z')); // every week-1 game has kicked off
 
     const response = await owner.put<{
-      pick: { teamId: string; source: string };
-      correction: {
+      picks: { teamId: string; source: string }[];
+      corrections: {
         actorName: string;
         targetName: string;
         fromTeamId: string | null;
         toTeamId: string;
         reason: string;
-      };
-    }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1/win`, {
-      teamId: 'KC',
-      reason: 'The player texted the commissioner after the deadline.',
+      }[];
+    }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`, {
+      picks: [{ slot: 'win', teamId: 'KC' }],
+      reason,
     });
 
     expect(response.status).toBe(200);
-    expect(response.body.pick).toEqual(
+    expect(response.body.picks).toEqual([
       expect.objectContaining({ teamId: 'KC', source: 'correction' }),
-    );
-    expect(response.body.correction).toEqual(
+    ]);
+    expect(response.body.corrections).toEqual([
       expect.objectContaining({
         actorName: 'Commissioner',
         targetName: 'Player',
         fromTeamId: null,
         toTeamId: 'KC',
-        reason: 'The player texted the commissioner after the deadline.',
+        reason,
       }),
-    );
+    ]);
 
     const log = await owner.get<{ corrections: { toTeamId: string; reason: string }[] }>(
       `/leagues/${String(leagueId)}/admin/corrections`,
     );
     expect(log.status).toBe(200);
     expect(log.body.corrections).toHaveLength(1);
-    expect(log.body.corrections[0]).toEqual(
-      expect.objectContaining({
-        toTeamId: 'KC',
-        reason: 'The player texted the commissioner after the deadline.',
-      }),
+    expect(log.body.corrections[0]).toEqual(expect.objectContaining({ toTeamId: 'KC', reason }));
+  });
+
+  it('corrects several slots at once, logging only the changed ones', async () => {
+    const { owner, guest, leagueId, guestMemberId } = await setup();
+    await guest.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' });
+    await guest.put(`/leagues/${String(leagueId)}/picks/1/place`, { teamId: 'BUF' });
+
+    const response = await owner.put<{
+      picks: { slot: string; teamId: string }[];
+      corrections: { slot: string; fromTeamId: string | null; toTeamId: string | null }[];
+      weekScore: { total: number };
+    }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`, {
+      picks: [
+        { slot: 'win', teamId: 'DAL' },
+        { slot: 'place', teamId: 'BUF' }, // unchanged — must not be logged
+        { slot: 'show', teamId: 'DEN' },
+      ],
+      reason,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.picks).toEqual([
+      expect.objectContaining({ slot: 'win', teamId: 'DAL' }),
+      expect.objectContaining({ slot: 'place', teamId: 'BUF' }),
+      expect.objectContaining({ slot: 'show', teamId: 'DEN' }),
+    ]);
+    expect(response.body.corrections).toEqual([
+      expect.objectContaining({ slot: 'win', fromTeamId: 'KC', toTeamId: 'DAL' }),
+      expect.objectContaining({ slot: 'show', fromTeamId: null, toTeamId: 'DEN' }),
+    ]);
+  });
+
+  it('allows a Win↔Place swap that no single-slot write could perform', async () => {
+    const { owner, guest, leagueId, guestMemberId } = await setup();
+    await guest.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' });
+    await guest.put(`/leagues/${String(leagueId)}/picks/1/place`, { teamId: 'BUF' });
+
+    const response = await owner.put<{
+      picks: { slot: string; teamId: string }[];
+      corrections: { slot: string; fromTeamId: string | null; toTeamId: string | null }[];
+    }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`, {
+      picks: [
+        { slot: 'win', teamId: 'BUF' },
+        { slot: 'place', teamId: 'KC' },
+      ],
+      reason: 'The player sent the slots in the wrong order.',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.picks).toEqual([
+      expect.objectContaining({ slot: 'win', teamId: 'BUF' }),
+      expect.objectContaining({ slot: 'place', teamId: 'KC' }),
+    ]);
+    expect(response.body.corrections).toEqual([
+      expect.objectContaining({ slot: 'win', fromTeamId: 'KC', toTeamId: 'BUF' }),
+      expect.objectContaining({ slot: 'place', fromTeamId: 'BUF', toTeamId: 'KC' }),
+    ]);
+  });
+
+  it('rejects an illegal end state without writing anything', async () => {
+    const { owner, leagueId, guestMemberId } = await setup();
+
+    const response = await owner.put<{
+      error: { code: string; rejections: { code: string }[] };
+    }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`, {
+      picks: [
+        { slot: 'win', teamId: 'KC' },
+        { slot: 'place', teamId: 'KC' },
+      ],
+      reason,
+    });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('pick_rejected');
+    expect(response.body.error.rejections.map((entry) => entry.code)).toEqual([
+      'duplicate_team_this_week',
+      'duplicate_team_this_week',
+    ]);
+
+    const read = await owner.get<{ picks: unknown[] }>(
+      `/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`,
     );
+    expect(read.body.picks).toEqual([]);
+  });
+
+  it('refuses a request that changes nothing', async () => {
+    const { owner, leagueId, guestMemberId } = await setup();
+    await owner.put(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`, {
+      picks: [{ slot: 'win', teamId: 'KC' }],
+      reason: 'Initial correction.',
+    });
+
+    const same = await owner.put(
+      `/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`,
+      { picks: [{ slot: 'win', teamId: 'KC' }], reason },
+    );
+    expect(same.status).toBe(400);
+
+    const clearEmpty = await owner.put(
+      `/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`,
+      { picks: [{ slot: 'place', teamId: null }], reason },
+    );
+    expect(clearEmpty.status).toBe(400);
   });
 
   it('allows the owner to clear a pick and records the old team', async () => {
     const { owner, leagueId, guestMemberId } = await setup();
-    await owner.put(
-      `/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1/win`,
-      {
-        teamId: 'KC',
-        reason: 'Initial correction.',
-      },
-    );
+    await owner.put(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`, {
+      picks: [{ slot: 'win', teamId: 'KC' }],
+      reason: 'Initial correction.',
+    });
 
     const response = await owner.put<{
-      pick?: unknown;
-      correction: { fromTeamId: string; toTeamId: string | null };
-    }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1/win`, {
-      teamId: null,
+      picks: unknown[];
+      corrections: { fromTeamId: string; toTeamId: string | null }[];
+    }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`, {
+      picks: [{ slot: 'win', teamId: null }],
       reason: 'The player withdrew the selection.',
     });
 
     expect(response.status).toBe(200);
-    expect(response.body.pick).toBeUndefined();
-    expect(response.body.correction).toEqual(
+    expect(response.body.picks).toEqual([]);
+    expect(response.body.corrections).toEqual([
       expect.objectContaining({ fromTeamId: 'KC', toTeamId: null }),
-    );
+    ]);
   });
 
-  it('reads a member’s current picks for the correction form', async () => {
+  it('reads a member’s week with games and season usage for the correction form', async () => {
     const { owner, guest, leagueId, guestMemberId } = await setup();
     await guest.put(`/leagues/${String(leagueId)}/picks/1/win`, { teamId: 'KC' });
 
     const response = await owner.get<{
       week: number;
+      now: string;
+      games: { homeTeam: string; awayTeam: string }[];
       picks: { slot: string; teamId: string; source: string }[];
+      usage: { slot: string; used: { teamId: string; week: number }[] }[];
     }>(`/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`);
 
     expect(response.status).toBe(200);
     expect(response.body.week).toBe(1);
+    expect(response.body.games).toHaveLength(3);
     expect(response.body.picks).toEqual([
       expect.objectContaining({ slot: 'win', teamId: 'KC', source: 'app' }),
     ]);
+    const winUsage = response.body.usage.find((entry) => entry.slot === 'win');
+    expect(winUsage?.used).toEqual([{ teamId: 'KC', week: 1 }]);
 
     // A regular member cannot read someone else's picks through the admin surface.
     const forbidden = await guest.get(
@@ -381,15 +485,15 @@ describe('commissioner pick corrections', () => {
     const { owner, guest, leagueId, guestMemberId } = await setup();
 
     const forbidden = await guest.put(
-      `/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1/win`,
-      { teamId: 'KC', reason: 'Not allowed.' },
+      `/leagues/${String(leagueId)}/admin/members/${String(guestMemberId)}/picks/1`,
+      { picks: [{ slot: 'win', teamId: 'KC' }], reason: 'Not allowed.' },
     );
     expect(forbidden.status).toBe(403);
 
-    const invalid = await owner.put(
-      `/leagues/${String(leagueId)}/admin/members/999999/picks/1/win`,
-      { teamId: 'KC', reason: 'No such member.' },
-    );
+    const invalid = await owner.put(`/leagues/${String(leagueId)}/admin/members/999999/picks/1`, {
+      picks: [{ slot: 'win', teamId: 'KC' }],
+      reason: 'No such member.',
+    });
     expect(invalid.status).toBe(404);
   });
 });

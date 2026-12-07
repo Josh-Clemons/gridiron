@@ -2,7 +2,7 @@ import {
   type AdminMemberResponse,
   adminMemberResponseSchema,
   type Board,
-  correctPickResponseSchema,
+  correctWeekResponseSchema,
   deletePickResponseSchema,
   type League,
   leagueSchema,
@@ -15,7 +15,7 @@ import {
   type Workbook,
   workbookSchema,
 } from '@gridiron/contracts';
-import { SLOT_LABELS } from '@gridiron/rules';
+import { SLOT_LABELS, type WeekPick } from '@gridiron/rules';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../components/Toast';
 import { reasonForWire } from '../lib/rejections';
@@ -114,23 +114,23 @@ export const mergeMember = (
     schema: mergeMemberResponseSchema,
   });
 
-export const correctMemberPick = (
+/** Correct a member's week — up to all three slots, atomically, with one reason. */
+export const correctMemberWeek = (
   leagueId: number,
   memberId: number,
   season: SeasonArg,
   week: number,
-  slot: Slot,
-  teamId: string | null,
+  picks: readonly WeekPick[],
   reason: string,
 ) =>
   request(
-    `${adminMemberPath(leagueId, memberId)}/picks/${String(week)}/${slot}${
+    `${adminMemberPath(leagueId, memberId)}/picks/${String(week)}${
       season === undefined ? '' : `?season=${String(season)}`
     }`,
     {
       method: 'PUT',
-      body: { teamId, reason },
-      schema: correctPickResponseSchema,
+      body: { picks, reason },
+      schema: correctWeekResponseSchema,
     },
   );
 

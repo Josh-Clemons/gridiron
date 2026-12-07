@@ -2,24 +2,45 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
+import CircularProgress from '@mui/material/CircularProgress';
+import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import type { AdminMember, Correction } from '@gridiron/contracts';
-import { SLOT_LABELS, type Slot } from '@gridiron/rules';
+import UndoIcon from '@mui/icons-material/Undo';
+import type { AdminMember, Correction, Pick as WirePick, Team } from '@gridiron/contracts';
+import {
+  applyWeekPicks,
+  findGame,
+  scoreWeek,
+  type Slot,
+  SLOT_LABELS,
+  SLOTS,
+  type WeekPick,
+} from '@gridiron/rules';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { memberPicksQuery } from '../api/queries';
+import { toRulesGames, toRulesPicks } from '../lib/board';
+import { useServerClock } from '../lib/clock';
 import { errorMessage } from './AuthLayout';
 import { CorrectionHistory } from './CorrectionHistory';
-import { CurrentPicks } from './CurrentPicks';
+import { SlotCard } from './SlotCard';
+import { TeamPickerDialog } from './TeamPickerDialog';
 
-const SLOTS: readonly Slot[] = ['win', 'place', 'show'];
-
+/**
+ * The commissioner's correction surface — the player's pick page, aimed at someone
+ * else's week.
+ *
+ * Same three slot cards, same team picker, same legality engine (`availableTeamsFor`
+ * from `@gridiron/rules`) — the only rule relaxed is the kickoff lock, which is the
+ * entire point of a correction. Edits are *staged*: the owner can adjust all three
+ * slots (a Win↔Place swap included), see the week they would leave behind, and save
+ * once. The API applies the whole week atomically and logs one audit row per changed
+ * slot, all sharing the reason typed here.
+ */
 export function CommissionerCorrection({
   leagueId,
   members,
@@ -34,7 +55,7 @@ export function CommissionerCorrection({
 }: {
   readonly leagueId: number;
   readonly members: readonly AdminMember[];
-  readonly teams: readonly { code: string; name: string }[];
+  readonly teams: readonly Team[];
   readonly seasons: readonly { year: number; weekCount: number }[];
   readonly season: number | undefined;
   readonly corrections: readonly Correction[];
@@ -44,87 +65,170 @@ export function CommissionerCorrection({
   readonly onCorrect: (
     memberId: number,
     week: number,
-    slot: Slot,
-    teamId: string | null,
+    picks: readonly WeekPick[],
     reason: string,
   ) => Promise<void>;
 }) {
   const [memberId, setMemberId] = useState<number | ''>('');
   const [week, setWeek] = useState(1);
-  const [slot, setSlot] = useState<Slot>('win');
-  const [teamId, setTeamId] = useState('');
-  const [clear, setClear] = useState(false);
+  const [openSlot, setOpenSlot] = useState<Slot | undefined>();
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const weekCount = seasons.find((entry) => entry.year === season)?.weekCount ?? 18;
-  const targetId = memberId === '' ? members[0]?.id : memberId;
-
-  const memberPicks = useQuery({
-    ...memberPicksQuery(leagueId, season, targetId ?? 0, Math.min(week, weekCount)),
-    enabled: targetId !== undefined && season !== undefined,
-  });
 
   /**
-   * Mirror the selected member's current pick for the chosen slot into the team field.
-   *
-   * `populatedFor` marks which target the field was last filled from. It is cleared
-   * when the target changes (so the field resets and refills) and just before a
-   * correction is saved (so the post-write refetch can show the new state). It is *not*
-   * cleared on a plain refetch, so a background window-focus refresh can never clobber
-   * an edit the owner is typing right now.
+   * Staged edits: slot → the team it should hold (`null` clears). Only edited slots
+   * appear; a slot set back to its saved value is removed, so "changed" always means
+   * changed. Cleared when the target changes or a save lands — never on a plain
+   * refetch, so a background refresh can't clobber an edit in progress.
    */
-  const populatedFor = useRef<string | null>(null);
-  const selection = `${targetId ?? ''}:${Math.min(week, weekCount)}:${slot}:${season ?? ''}`;
+  const [staged, setStaged] = useState<Partial<Record<Slot, string | null>>>({});
 
+  const weekCount = seasons.find((entry) => entry.year === season)?.weekCount ?? 18;
+  const targetId = memberId === '' ? members[0]?.id : memberId;
+  const targetWeek = Math.min(week, weekCount);
+
+  const memberPicks = useQuery({
+    ...memberPicksQuery(leagueId, season, targetId ?? 0, targetWeek),
+    enabled: targetId !== undefined && season !== undefined,
+  });
+  const data = memberPicks.data;
+
+  const selection = `${targetId ?? ''}:${targetWeek}:${season ?? ''}`;
   useEffect(() => {
-    populatedFor.current = null;
-    setTeamId('');
-    setClear(false);
+    setStaged({});
+    setOpenSlot(undefined);
+    setError(null);
   }, [selection]);
 
-  useEffect(() => {
-    if (memberPicks.data === undefined || populatedFor.current === selection) return;
-    populatedFor.current = selection;
-    const existing = memberPicks.data.picks.find((pick) => pick.slot === slot);
-    setTeamId(existing?.teamId ?? '');
-    setClear(false);
-  }, [memberPicks.data, selection]);
+  const now = useServerClock(data?.now);
+  const games = useMemo(() => toRulesGames(data?.games ?? []), [data?.games]);
+  const teamsByCode = useMemo(() => new Map(teams.map((team) => [team.code, team])), [teams]);
+  const odds = useMemo(
+    () =>
+      new Map(
+        (data?.games ?? []).map((game) => [
+          String(game.id),
+          { spread: game.spread, overUnder: game.overUnder },
+        ]),
+      ),
+    [data?.games],
+  );
+
+  const savedPicks = useMemo(() => data?.picks ?? [], [data?.picks]);
+  const savedBySlot = useMemo(
+    () => new Map(savedPicks.map((pick) => [pick.slot, pick])),
+    [savedPicks],
+  );
+
+  /**
+   * The member's whole season, with the freshest copy of the target week — the same
+   * trick the player page uses (`seasonPicksFrom`): usage covers other weeks, the
+   * picks response covers this one.
+   */
+  const seasonPicks = useMemo(() => {
+    const fromUsage = (data?.usage ?? []).flatMap((entry) =>
+      entry.used.map((use) => ({ week: use.week, slot: entry.slot, teamId: use.teamId })),
+    );
+    return [...fromUsage.filter((pick) => pick.week !== targetWeek), ...toRulesPicks(savedPicks)];
+  }, [data?.usage, savedPicks, targetWeek]);
+
+  const stagedEntries = useMemo<WeekPick[]>(
+    () =>
+      SLOTS.filter((slot) => slot in staged).map((slot) => ({
+        slot,
+        teamId: staged[slot] ?? null,
+      })),
+    [staged],
+  );
+  const changedCount = stagedEntries.length;
+
+  /** The season as it would stand after saving — what every legality check judges. */
+  const effectivePicks = useMemo(
+    () => applyWeekPicks(seasonPicks, targetWeek, stagedEntries),
+    [seasonPicks, targetWeek, stagedEntries],
+  );
+  const effectiveScore = useMemo(
+    () => scoreWeek(targetWeek, effectivePicks, games),
+    [targetWeek, effectivePicks, games],
+  );
+
+  /**
+   * What a card shows: the saved pick, or — for a staged slot — the pick it would
+   * become, scored by the same engine so the outcome chips and week total preview the
+   * save. The "Unsaved" chip keeps the two states impossible to confuse.
+   */
+  const displayPick = (slot: Slot): WirePick | undefined => {
+    const saved = savedBySlot.get(slot);
+    if (!(slot in staged)) return saved;
+    const teamId = staged[slot];
+    if (teamId === null || teamId === undefined) return undefined;
+    const slotScore = effectiveScore.slots.find((entry) => entry.slot === slot);
+    return {
+      slot,
+      week: targetWeek,
+      teamId,
+      source: 'correction',
+      outcome: slotScore?.outcome ?? 'pending',
+      points: slotScore?.points ?? 0,
+      locked: false,
+      updatedAt: saved?.updatedAt ?? now.toISOString(),
+    };
+  };
+
+  const stage = (slot: Slot, teamId: string | null): void => {
+    setStaged((current) => {
+      const next = { ...current };
+      if (teamId === (savedBySlot.get(slot)?.teamId ?? null)) {
+        delete next[slot]; // back to the saved value — no change to save
+      } else {
+        next[slot] = teamId;
+      }
+      return next;
+    });
+  };
+
+  const unstage = (slot: Slot): void => {
+    setStaged((current) => {
+      const next = { ...current };
+      delete next[slot];
+      return next;
+    });
+  };
 
   const submit = async (event: { preventDefault: () => void }): Promise<void> => {
     event.preventDefault();
-    if (targetId === undefined || reason.trim().length < 3) return;
-    if (!clear && teamId === '') return;
+    if (targetId === undefined || changedCount === 0 || reason.trim().length < 3) return;
     setSubmitting(true);
     setError(null);
     try {
-      // Allow the post-write refetch to mirror the new state back into the form.
-      populatedFor.current = null;
-      await onCorrect(
-        targetId,
-        Math.min(week, weekCount),
-        slot,
-        clear ? null : teamId,
-        reason.trim(),
-      );
+      await onCorrect(targetId, targetWeek, stagedEntries, reason.trim());
+      setStaged({});
       setReason('');
     } catch (submitError) {
-      // The form keeps its values so the owner can adjust and retry.
+      // Staged edits and the reason survive a failed save so the owner can retry.
       setError(errorMessage(submitError));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const currentTeamId =
+    openSlot === undefined
+      ? undefined
+      : openSlot in staged
+        ? (staged[openSlot] ?? undefined)
+        : savedBySlot.get(openSlot)?.teamId;
+
   return (
     <Stack spacing={2}>
       <Card variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
         <Typography variant="h3" mb={0.5}>
-          Correct a pick
+          Correct a week
         </Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          Corrections bypass kickoff locks but still use every other pick rule. Each change is
-          logged.
+          Adjust any or all three slots, then save once. Corrections bypass kickoff locks but still
+          use every other pick rule. Each changed slot is logged with your reason.
         </Typography>
         <Box
           component="form"
@@ -166,12 +270,10 @@ export function CommissionerCorrection({
                   </MenuItem>
                 ))}
               </TextField>
-            </Stack>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
               <TextField
                 select
                 label="Week"
-                value={Math.min(week, weekCount)}
+                value={targetWeek}
                 onChange={(event) => {
                   setWeek(Number(event.target.value));
                 }}
@@ -183,62 +285,78 @@ export function CommissionerCorrection({
                   </MenuItem>
                 ))}
               </TextField>
-              <TextField
-                select
-                label="Slot"
-                value={slot}
-                onChange={(event) => {
-                  const next = SLOTS.find((candidate) => candidate === event.target.value);
-                  if (next !== undefined) setSlot(next);
-                }}
-                fullWidth
-              >
-                {SLOTS.map((value) => (
-                  <MenuItem key={value} value={value}>
-                    {SLOT_LABELS[value]}
-                  </MenuItem>
-                ))}
-              </TextField>
             </Stack>
-            {targetId !== undefined && season !== undefined && (
-              <CurrentPicks
-                picks={memberPicks.data?.picks}
-                teams={teams}
-                selectedSlot={slot}
-                loading={memberPicks.isPending}
-                error={memberPicks.isError ? memberPicks.error : undefined}
-              />
+
+            {memberPicks.isError && (
+              <Alert severity="error">{errorMessage(memberPicks.error)}</Alert>
             )}
-            <TextField
-              select
-              label="Team"
-              value={clear ? '' : teamId}
-              onChange={(event) => {
-                setTeamId(event.target.value);
-                setClear(false);
-              }}
-              disabled={clear || teams.length === 0}
-              fullWidth
-            >
-              {teams
-                .toSorted((a, b) => a.code.localeCompare(b.code))
-                .map((team) => (
-                  <MenuItem key={team.code} value={team.code}>
-                    {team.code} · {team.name}
-                  </MenuItem>
-                ))}
-            </TextField>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={clear}
-                  onChange={(event) => {
-                    setClear(event.target.checked);
-                  }}
-                />
-              }
-              label="Clear the slot instead"
-            />
+            {memberPicks.isPending ? (
+              <Box display="flex" justifyContent="center" py={3}>
+                <CircularProgress size={24} />
+              </Box>
+            ) : (
+              <>
+                <Stack spacing={1.5}>
+                  {SLOTS.map((slot) => {
+                    const pick = displayPick(slot);
+                    return (
+                      <SlotCard
+                        key={slot}
+                        slot={slot}
+                        pick={pick}
+                        game={
+                          pick === undefined ? undefined : findGame(games, targetWeek, pick.teamId)
+                        }
+                        team={pick === undefined ? undefined : teamsByCode.get(pick.teamId)}
+                        now={now}
+                        canPick={games.length > 0}
+                        bypassLock
+                        changed={slot in staged}
+                        onOpen={() => {
+                          setOpenSlot(slot);
+                        }}
+                      />
+                    );
+                  })}
+                </Stack>
+                <Typography variant="caption" color="text.secondary">
+                  Week score: {effectiveScore.total} pts
+                  {effectiveScore.trifecta > 0 &&
+                    ` (includes Trifecta +${String(effectiveScore.trifecta)})`}
+                  {changedCount > 0 && ' — with unsaved changes'}
+                </Typography>
+              </>
+            )}
+
+            {changedCount > 0 && (
+              <Paper variant="outlined" sx={{ p: 1.5 }}>
+                <Typography variant="subtitle2" mb={0.5}>
+                  Pending changes
+                </Typography>
+                <Stack spacing={0.5}>
+                  {stagedEntries.map(({ slot, teamId }) => (
+                    <Stack key={slot} direction="row" alignItems="center" spacing={1}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 48 }}>
+                        {SLOT_LABELS[slot]}
+                      </Typography>
+                      <Typography variant="body2" flexGrow={1}>
+                        {savedBySlot.get(slot)?.teamId ?? 'Empty'} → {teamId ?? 'Cleared'}
+                      </Typography>
+                      <IconButton
+                        size="small"
+                        aria-label={`Undo ${SLOT_LABELS[slot]} change`}
+                        onClick={() => {
+                          unstage(slot);
+                        }}
+                      >
+                        <UndoIcon fontSize="small" />
+                      </IconButton>
+                    </Stack>
+                  ))}
+                </Stack>
+              </Paper>
+            )}
+
             <TextField
               label="Reason"
               value={reason}
@@ -249,23 +367,63 @@ export function CommissionerCorrection({
               multiline
               minRows={2}
               slotProps={{ htmlInput: { maxLength: 500 } }}
-              helperText="Required for the audit trail."
+              helperText="Required for the audit trail. Shared by every changed slot."
             />
             {error !== null && <Alert severity="error">{error}</Alert>}
-            <Button
-              type="submit"
-              variant="contained"
-              loading={submitting}
-              disabled={
-                targetId === undefined || reason.trim().length < 3 || (!clear && teamId === '')
-              }
-              fullWidth
-            >
-              Save correction
-            </Button>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <Button
+                type="submit"
+                variant="contained"
+                loading={submitting}
+                disabled={targetId === undefined || changedCount === 0 || reason.trim().length < 3}
+                fullWidth
+              >
+                Save{' '}
+                {changedCount > 0
+                  ? `${String(changedCount)} correction${changedCount === 1 ? '' : 's'}`
+                  : 'corrections'}
+              </Button>
+              <Button
+                variant="outlined"
+                color="inherit"
+                disabled={changedCount === 0 || submitting}
+                onClick={() => {
+                  setStaged({});
+                }}
+                fullWidth
+              >
+                Discard changes
+              </Button>
+            </Stack>
           </Stack>
         </Box>
       </Card>
+
+      {openSlot !== undefined && (
+        <TeamPickerDialog
+          open
+          slot={openSlot}
+          week={targetWeek}
+          games={games}
+          odds={odds}
+          seasonPicks={effectivePicks}
+          now={now}
+          teams={teamsByCode}
+          currentTeamId={currentTeamId}
+          ignoreLock
+          onSelect={(teamId) => {
+            stage(openSlot, teamId);
+            setOpenSlot(undefined);
+          }}
+          onClear={() => {
+            stage(openSlot, null);
+            setOpenSlot(undefined);
+          }}
+          onClose={() => {
+            setOpenSlot(undefined);
+          }}
+        />
+      )}
 
       <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
         <Typography variant="h3" mb={1.5}>

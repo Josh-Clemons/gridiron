@@ -9,6 +9,14 @@ export {
   type ValidationResult,
 } from './validate';
 export {
+  applyWeekPicks,
+  validateWeek,
+  type ValidateWeekInput,
+  type WeekPick,
+  type WeekRejection,
+  type WeekValidationResult,
+} from './week';
+export {
   availableTeamsFor,
   teamsRemainingForSlot,
   type AvailableTeamsInput,

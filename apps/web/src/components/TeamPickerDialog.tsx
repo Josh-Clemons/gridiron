@@ -43,6 +43,11 @@ export interface TeamPickerDialogProps {
   readonly now: Date;
   readonly teams: ReadonlyMap<string, Team>;
   readonly currentTeamId: string | undefined;
+  /**
+   * Corrections bypass the kickoff lock: kicked-off teams stay selectable and the
+   * lock icon steps aside. Every other rule still greys teams out as usual.
+   */
+  readonly ignoreLock?: boolean;
   readonly onSelect: (teamId: string) => void;
   readonly onClear: () => void;
   readonly onClose: () => void;
@@ -62,13 +67,24 @@ export interface TeamPickerDialogProps {
  * would be refused there.
  */
 export function TeamPickerDialog(props: TeamPickerDialogProps) {
-  const { open, slot, week, games, odds, seasonPicks, now, teams, currentTeamId } = props;
+  const {
+    open,
+    slot,
+    week,
+    games,
+    odds,
+    seasonPicks,
+    now,
+    teams,
+    currentTeamId,
+    ignoreLock = false,
+  } = props;
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
   const options = useMemo(
-    () => availableTeamsFor({ seasonPicks, games, week, slot, now }),
-    [seasonPicks, games, week, slot, now],
+    () => availableTeamsFor({ seasonPicks, games, week, slot, now, ignoreLock }),
+    [seasonPicks, games, week, slot, now, ignoreLock],
   );
 
   const byTeam = useMemo(
@@ -114,6 +130,7 @@ export function TeamPickerDialog(props: TeamPickerDialogProps) {
                 game={game}
                 odds={odds.get(game.id)}
                 now={now}
+                ignoreLock={ignoreLock}
                 teams={teams}
                 away={byTeam.get(game.awayTeam)}
                 home={byTeam.get(game.homeTeam)}
@@ -140,6 +157,7 @@ function GameRow({
   game,
   odds,
   now,
+  ignoreLock = false,
   teams,
   away,
   home,
@@ -149,6 +167,7 @@ function GameRow({
   game: Game;
   odds: GameOdds | undefined;
   now: Date;
+  ignoreLock?: boolean;
   teams: ReadonlyMap<string, Team>;
   away: TeamOption | undefined;
   home: TeamOption | undefined;
@@ -164,7 +183,7 @@ function GameRow({
   return (
     <Box>
       <Stack direction="row" alignItems="center" spacing={0.75} sx={{ px: 1, pb: 0.75 }}>
-        {locked && <LockIcon fontSize="inherit" color="disabled" />}
+        {locked && !ignoreLock && <LockIcon fontSize="inherit" color="disabled" />}
         <Typography variant="caption" color="text.secondary">
           {formatKickoff(game.kickoff)}
           {!locked && ` · ${formatCountdown(game.kickoff, now)}`}

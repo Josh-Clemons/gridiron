@@ -9,7 +9,14 @@ import {
   validatePick,
 } from '@gridiron/rules';
 import type { Membership } from '../data/leagues';
-import { loadGames, loadMemberPicks, softDeletePick, upsertPick } from '../data/picks';
+import {
+  loadGames,
+  loadMemberPicks,
+  softDeletePick,
+  upsertPick,
+  type PickRow,
+} from '../data/picks';
+import type { TeamCatalog } from '../data/teams';
 import type { SeasonRow } from '../data/seasons';
 import type { Deps } from '../deps';
 import { badRequest, forbidden, notFound, pickRejected } from '../http/errors';
@@ -142,13 +149,26 @@ export async function buildUsage(
 
   return {
     season: { id: season.id, year: season.year, weekCount: season.weekCount },
-    slots: SLOTS.map((slot) => ({
-      slot,
-      used: seasonPicks
-        .filter((pick) => pick.slot === slot)
-        .map((pick) => ({ teamId: pick.teamId, week: pick.week }))
-        .toSorted((a, b) => a.week - b.week),
-      remaining: [...teamsRemainingForSlot(seasonPicks, slot, catalog.codes)],
-    })),
+    slots: usageSlots(seasonPicks, catalog),
   };
+}
+
+/**
+ * Per-slot season usage, wire-shaped.
+ *
+ * Shared by the player's `/usage` and the owner's member-picks read, so the
+ * correction form's rule-6 view of a member can't drift from the player's own.
+ */
+export function usageSlots(
+  seasonPicks: readonly PickRow[],
+  catalog: TeamCatalog,
+): TeamUsage['slots'] {
+  return SLOTS.map((slot) => ({
+    slot,
+    used: seasonPicks
+      .filter((pick) => pick.slot === slot)
+      .map((pick) => ({ teamId: pick.teamId, week: pick.week }))
+      .toSorted((a, b) => a.week - b.week),
+    remaining: [...teamsRemainingForSlot(seasonPicks, slot, catalog.codes)],
+  }));
 }

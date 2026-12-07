@@ -4,7 +4,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { correctMemberPick } from '../api/mutations';
+import { correctMemberWeek } from '../api/mutations';
 import { adminMembersQuery, correctionsQuery, seasonsQuery, teamsQuery } from '../api/queries';
 import { errorMessage } from '../components/AuthLayout';
 import { CommissionerCorrection } from '../components/CommissionerCorrection';
@@ -54,9 +54,9 @@ export function CommissionerPicksPage() {
         correctionsLoading={corrections.isPending}
         correctionsError={corrections.isError ? corrections.error : undefined}
         onSeasonChange={setSelectedSeason}
-        onCorrect={async (memberId, week, slot, teamId, reason) => {
+        onCorrect={async (memberId, week, picks, reason) => {
           if (season === undefined) return;
-          await correctMemberPick(id, memberId, season, week, slot, teamId, reason);
+          const result = await correctMemberWeek(id, memberId, season, week, picks, reason);
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: correctionsQuery(id, season).queryKey }),
             queryClient.invalidateQueries({ queryKey: ['admin-member-picks', id] }),
@@ -65,7 +65,11 @@ export function CommissionerPicksPage() {
             queryClient.invalidateQueries({ queryKey: ['standings', id] }),
             queryClient.invalidateQueries({ queryKey: ['history', id] }),
           ]);
-          toast.show('Pick corrected and recorded in the audit log', 'success');
+          const count = result.corrections.length;
+          toast.show(
+            `${String(count)} pick${count === 1 ? '' : 's'} corrected and recorded in the audit log`,
+            'success',
+          );
         }}
       />
     </>

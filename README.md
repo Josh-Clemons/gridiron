@@ -98,7 +98,8 @@ DELETE /leagues/:id/admin/members/:memberId
 POST   /leagues/:id/admin/members/:memberId/restore
 POST   /leagues/:id/admin/members/:memberId/transfer-ownership
 POST   /leagues/:id/admin/members/:memberId/merge { "sourceMemberId": N }
-PUT    /leagues/:id/admin/members/:memberId/picks/:week/:slot
+GET    /leagues/:id/admin/members/:memberId/picks/:week   member's week: picks, games, usage
+PUT    /leagues/:id/admin/members/:memberId/picks/:week   correct up to 3 slots atomically
 GET    /leagues/:id/admin/corrections
 POST   /leagues/:id/admin/workbooks           upload + validate a workbook (multipart)
 GET    /leagues/:id/admin/workbooks           list uploads, newest first
