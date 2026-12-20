@@ -131,6 +131,37 @@ describe('workbook upload and apply', () => {
     expect(downloaded.contentType).toBe('application/octet-stream');
   });
 
+  it('accepts a cross-check report with an unreadable history cell', async () => {
+    const { owner, leagueId } = await setup();
+    // An unreadable Selection History cell is reported with `scoresWeek: 0` — the
+    // importer's sentinel for "no week to point at". The wire schema must accept it,
+    // or every such workbook 500s on upload.
+    importer = () =>
+      Promise.resolve({
+        ...makeReport(false),
+        crossCheck: [
+          {
+            playerName: 'Robert Babiak Jr.',
+            teamCode: 'KC',
+            slot: 'win',
+            scoresWeek: 0,
+            historyWeek: null,
+            unreadable: '36',
+          },
+        ],
+      });
+
+    const response = await owner.postForm<{ report: { crossCheck: unknown[] } | null }>(
+      `/leagues/${String(leagueId)}/admin/workbooks`,
+      workbookForm(),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.report?.crossCheck).toEqual([
+      expect.objectContaining({ playerName: 'Robert Babiak Jr.', scoresWeek: 0, unreadable: '36' }),
+    ]);
+  });
+
   it('accepts a workbook larger than the JSON body limit', async () => {
     const { owner, leagueId } = await setup();
 

@@ -29,7 +29,12 @@ const crossCheckSchema = z.object({
   playerName: z.string(),
   teamCode: z.string(),
   slot: slotSchema,
-  scoresWeek: z.number().int().positive(),
+  /**
+   * The week the main sheet places the team. `0` only when `unreadable` is set — the
+   * Selection History cell held something unusable, so there is no scores week to
+   * point at. The importer emits the same `0` sentinel; keep the two in lockstep.
+   */
+  scoresWeek: z.number().int().nonnegative(),
   historyWeek: z.number().int().positive().nullable(),
   unreadable: z.string().optional(),
 });
